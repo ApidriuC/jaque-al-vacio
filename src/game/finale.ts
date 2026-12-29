@@ -34,11 +34,17 @@ export async function dissolveRival({ rig, anim, rival }: Stage, audio: AudioEng
   await anim.wait(0.7)
 }
 
-function directing({ rig, anim, renderer }: Stage) {
-  const cut = (from: THREE.Vector3, to: THREE.Vector3) => rig.setGoal({ position: from, target: to }, true)
+// Entre más cuadrada la pantalla, más lejos la cámara: así caben los dos entes de lado a lado.
+function stepBack({ portrait, camera }: CameraRig, { position, target }: Shot): Shot {
+  const distance = portrait ? 1 : Math.max(1, 1.7 / camera.aspect)
+  return { position: position.clone().sub(target).multiplyScalar(distance).add(target), target }
+}
+
+function directing({ rig, anim, renderer }: Stage, framed = (shot: Shot) => shot) {
+  const cut = (from: THREE.Vector3, to: THREE.Vector3) => rig.setGoal(framed({ position: from, target: to }), true)
   const drift = (from: THREE.Vector3, to: THREE.Vector3, stiffness: number) => {
     rig.stiffness = stiffness
-    rig.setGoal({ position: from, target: to })
+    rig.setGoal(framed({ position: from, target: to }))
   }
   const expose = (value: number, seconds: number) => {
     const from = renderer.toneMappingExposure
@@ -167,17 +173,17 @@ export async function execute(stage: Stage, audio: AudioEngine, winner: Rival, l
   scythe.hide()
 }
 
-export function truceShot({ portrait }: CameraRig): Shot {
-  return portrait
+export function truceShot(rig: CameraRig): Shot {
+  return stepBack(rig, rig.portrait
     ? { position: new THREE.Vector3(6.6, 13, 24.5), target: new THREE.Vector3(0, -1.6, 0) }
-    : { position: new THREE.Vector3(14, 3.4, 0.5), target: new THREE.Vector3(0, 1.9, 0) }
+    : { position: new THREE.Vector3(14, 3.4, 0.5), target: new THREE.Vector3(0, 1.9, 0) })
 }
 
 // Los dos embisten a la vez, las guadañas se traban y ninguno logra pasar.
 export async function standOff(stage: Stage, audio: AudioEngine) {
   const { rig, anim, pieces, renderer, scythes, rivals, fx } = stage
   const { portrait } = rig
-  const { cut, drift, expose } = directing(stage)
+  const { cut, drift, expose } = directing(stage, (shot) => stepBack(rig, shot))
   const both = [rivals.b, rivals.w]
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
   const spray = (at: THREE.Vector3, count: number, speed: number) => {
@@ -269,8 +275,8 @@ export async function standOff(stage: Stage, audio: AudioEngine) {
   audio.truce()
   await anim.wait(0.35)
 
-  const { position, target } = truceShot(rig)
-  drift(position, target, 1.5)
+  rig.stiffness = 1.5
+  rig.setGoal(truceShot(rig))
   await anim.wait(0.45)
   await anim.run(0.8, (t) => both.forEach((rival) => (rival.lean = 0.3 * t)))
   await anim.wait(0.35)
