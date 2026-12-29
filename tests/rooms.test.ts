@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hub } from '../server/hub'
 import { EMPTY_MS, GRACE_MS } from '../server/room'
-import { CHECK_MS, SILENCE_MS } from '../worker/sala'
+import app from '../worker/index'
+import { networkOf } from '../worker/network'
+import { CHECK_MS, MAX_STRANGERS, SILENCE_MS } from '../worker/sala'
 import { Cloud, stubCloud } from './cloud'
 import type { ClientMessage, RoomState, ServerMessage } from '../src/net/protocol'
 
@@ -216,4 +218,70 @@ describe('conexiones que Cloudflare pierde sin avisar', () => {
     vi.advanceTimersByTime(CHECK_MS + EMPTY_MS)
     expect(cloud.size).toBe(0)
   })
+})
+
+describe('topes contra el abuso', () => {
+  let cloud: Cloud
+  beforeEach(() => {
+    stubCloud()
+    hub = cloud = new Cloud(true)
+  })
+
+  it('cierra la conexión de quien no puede entrar', () => {
+    const { code } = visitor({ type: 'create' }).state
+    visitor({ type: 'join', code })
+    const inbox: ServerMessage[] = []
+    const third = cloud.connect((message) => inbox.push(message))
+    third.receive(JSON.stringify({ type: 'join', code }))
+    expect(inbox).toEqual([{ type: 'refused', reason: 'full' }])
+    expect(third.open).toBe(false)
+  })
+
+  it('una avalancha de curiosos no saca a los jugadores ni impide volver', () => {
+    const game = duel()
+    const { code, token } = game.guest.state
+    const curious = Array.from({ length: MAX_STRANGERS + 6 }, () => {
+      vi.advanceTimersByTime(1)
+      return cloud.visit(code)
+    })
+    expect(curious.map((socket) => socket.readyState === 1)).toEqual(curious.map((_, i) => i >= curious.length - MAX_STRANGERS))
+    expect(game.host.state.rival.here).toBe(true)
+    game.guest.drop()
+    expect(visitor({ type: 'resume', code, token }).state.rival.here).toBe(true)
+  })
+
+  it('despide a quien se conecta y no dice nada', () => {
+    const { code } = visitor({ type: 'create' }).state
+    const silent = cloud.visit(code)
+    vi.advanceTimersByTime(CHECK_MS)
+    expect(silent.readyState).toBe(3)
+    expect(cloud.size).toBe(1)
+  })
+
+  it('rechaza a la red que se pasa del tope sin molestar a las salas', async () => {
+    const reached: string[] = [], counts = new Map<string, number>()
+    const env = {
+      SALAS: { getByName: (code: string) => ({ fetch: async () => (reached.push(code), new Response(null, { status: 200 })) }) },
+      CONEXIONES: {
+        limit: async ({ key }: { key: string }) => {
+          counts.set(key, (counts.get(key) ?? 0) + 1)
+          return { success: counts.get(key)! <= 2 }
+        },
+      },
+    }
+    const knock = async (address: string) => {
+      const request = new Request('https://salas/salas?sala=ABCDE', { headers: { upgrade: 'websocket', 'cf-connecting-ip': address } })
+      return (await app.fetch!(request as never, env as never)).status
+    }
+    expect([await knock('2800:e2:1:2::1'), await knock('2800:e2:1:2:9:9:9:9'), await knock('2800:e2:1:2::ff')]).toEqual([200, 200, 429])
+    expect(await knock('190.1.2.3')).toBe(200)
+    expect(reached).toHaveLength(3)
+  })
+
+  it.each([
+    ['190.85.1.7', '190.85.1.7'],
+    ['2800:e2:1:2:3:4:5:6', '2800:e2:1:2'],
+    ['2800:e2::1', '2800:e2:0:0'],
+    ['2800::5:6:7:8:9', '2800:0:0:5'],
+  ])('reconoce la red de %s', (address, network) => expect(networkOf(address)).toBe(network))
 })

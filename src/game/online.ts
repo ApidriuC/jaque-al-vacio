@@ -8,6 +8,7 @@ export interface RoomView {
   code: string
   link: string
   invited: boolean
+  stalled: boolean
   status: string
 }
 
@@ -36,6 +37,7 @@ export class Online implements Remote {
     }
     setInterval(() => {
       if (this.deadline) this.showNote()
+      this.ui.menu.refreshRoom()
     }, 1000)
     document.addEventListener('visibilitychange', () => this.showTurn())
   }
@@ -71,10 +73,11 @@ export class Online implements Remote {
   get view(): RoomView {
     const { state, code } = this
     const invited = state ? state.rival.joined : this.invited
-    const status = !this.connected
+    const { stalled } = this.room
+    const status = stalled ? 'Las salas no responden. Puede ser tu internet, o que haya demasiada gente jugando ahora. Sigo intentando.' : !this.connected
       ? state ? 'Se perdió la conexión con la sala. Reintentando…' : 'Conectando con la sala…'
       : invited ? 'Tu rival no está conectado ahora. La partida empieza sola cuando vuelva.' : 'Esperando a tu rival. La partida empieza sola cuando entre.'
-    return { code, invited, status, link: `${location.origin}${location.pathname}?${ROOM_PARAMETER}=${code}` }
+    return { code, invited, stalled, status, link: `${location.origin}${location.pathname}?${ROOM_PARAMETER}=${code}` }
   }
 
   // Al abrir la página: vuelve a la partida de esta pestaña o atiende la invitación del enlace.

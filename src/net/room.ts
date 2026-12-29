@@ -3,6 +3,8 @@ import { PING, PONG, ROOM_PARAMETER, ROOMS_PATH, type ClientMessage, type Refusa
 
 const SEAT_KEY = 'jaque-al-vacio:sala'
 const PULSE_MS = 20_000
+const STALL_MS = 8000
+const QUICK_RETRIES = 18
 
 // Sin definir, las salas están en el mismo servidor que la página; vacía, no hay salas.
 const SERVER = import.meta.env.VITE_SALAS as string | undefined
@@ -28,6 +30,7 @@ export class RoomClient {
   private timer = 0
   private pulse = 0
   private unanswered = false
+  private offSince = 0
 
   constructor() {
     const hurry = () => {
@@ -39,6 +42,10 @@ export class RoomClient {
 
   get seat() {
     return savedSeat()?.code ?? null
+  }
+
+  get stalled() {
+    return !!this.request && !this.connected && Date.now() - this.offSince > STALL_MS
   }
 
   get tabSeat(): string | null {
@@ -61,14 +68,17 @@ export class RoomClient {
 
   leave() {
     if (!this.request) return
+    // Sin conexión, la sala no se entera de la salida: el puesto queda guardado por si quiere volver.
+    if (this.connected) this.forget()
+    else write(SEAT_KEY, null, sessionStorage)
     this.send({ type: 'leave' })
-    this.forget()
     this.stop()
   }
 
   private start(request: ClientMessage) {
     this.stop()
     this.request = request
+    this.offSince = Date.now()
     this.open()
   }
 
@@ -119,9 +129,12 @@ export class RoomClient {
     if (socket !== this.socket) return
     clearInterval(this.pulse)
     this.socket = null
+    if (this.connected) this.offSince = Date.now()
     this.connected = false
     socket.close()
-    this.timer = window.setTimeout(() => this.open(), Math.min(8000, 600 * 2 ** this.attempts++))
+    // Pasados unos dos minutos ya venció el plazo para volver: insistir seguido solo gastaría el cupo diario.
+    const longest = this.attempts < QUICK_RETRIES ? 8000 : 60_000
+    this.timer = window.setTimeout(() => this.open(), Math.min(longest, 600 * 2 ** this.attempts++))
     this.onConnection(false)
   }
 

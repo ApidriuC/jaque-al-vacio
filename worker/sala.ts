@@ -3,6 +3,8 @@ import { PING, PONG, type ClientMessage } from '../src/net/protocol.ts'
 
 export const CHECK_MS = 30_000
 export const SILENCE_MS = 75_000
+export const MAX_STRANGERS = 4
+export const PATIENCE_MS = 10_000
 export const NEW_ROOM = 'nueva'
 const STORED = 'sala'
 
@@ -35,6 +37,9 @@ export class Sala {
   fetch(request: Request) {
     const newCode = new URL(request.url).searchParams.get(NEW_ROOM)
     if (newCode && this.room) return new Response(null, { status: 409 })
+    // Entra el recién llegado y sale el más viejo sin puesto: así nadie bloquea la sala llenándola.
+    const strangers = this.strangers()
+    if (strangers.length >= MAX_STRANGERS) strangers[0].close(1013)
     const { 0: client, 1: socket } = new WebSocketPair()
     this.ctx.acceptWebSocket(socket)
     socket.serializeAttachment({ since: Date.now(), newCode, token: null } satisfies Badge)
@@ -76,6 +81,7 @@ export class Sala {
       socket.close(1001)
       this.room?.drop(token)
     }
+    for (const socket of this.strangers()) if (Date.now() - badgeOf(socket).since > PATIENCE_MS) socket.close(1008)
     this.room?.wake()
     await this.settle()
   }
@@ -94,8 +100,10 @@ export class Sala {
 
   private lineTo(socket: WebSocket): Send {
     return (message) => {
-      if (message.type === 'refused') setToken(socket, null)
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+      if (message.type !== 'refused') return
+      setToken(socket, null)
+      socket.close(1000)
     }
   }
 
@@ -104,6 +112,12 @@ export class Sala {
       const { token } = badgeOf(socket)
       return token ? [[socket, token]] : []
     })
+  }
+
+  private strangers() {
+    return this.ctx.getWebSockets()
+      .filter((socket) => socket.readyState === WebSocket.OPEN && !badgeOf(socket).token)
+      .sort((a, b) => badgeOf(a).since - badgeOf(b).since)
   }
 
   private paceOf(socket: WebSocket) {

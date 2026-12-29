@@ -223,7 +223,7 @@ export class Menu {
   private roomPage() {
     const room = this.host.room()
     this.shownRoom = JSON.stringify(room)
-    const { code, link, invited, status } = room
+    const { code, link, invited, stalled, status } = room
     const local = ['localhost', '127.0.0.1'].includes(location.hostname)
     this.page(invited ? `Sala ${code}` : 'Tu sala', `
       ${invited || !code ? '' : `
@@ -232,7 +232,13 @@ export class Menu {
         <input class="invite" type="text" readonly value="${link}" aria-label="Enlace de la sala" />
         ${local ? '<p class="warning">Este enlace solo abre en este computador, porque el juego está corriendo aquí y no en internet.</p>' : ''}
         <button type="button" class="primary" data-share data-first>${'share' in navigator ? 'Compartir el enlace' : 'Copiar el enlace'}</button>`}
-      <p class="status" role="status">${status}</p>`)
+      <p class="status" role="status">${status}</p>
+      ${stalled ? '<nav class="entries"><button type="button" data-local>Jugar los dos en este dispositivo</button></nav>' : ''}`)
+    this.on('[data-local]', () => {
+      this.host.leaveRoom()
+      this.trail = ['duel']
+      this.open('local')
+    })
     this.on('.invite', (input) => (input as HTMLInputElement).select())
     this.on('[data-share]', (button) => void this.share(button, link))
   }

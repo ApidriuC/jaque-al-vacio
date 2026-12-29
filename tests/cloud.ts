@@ -99,6 +99,12 @@ export class Cloud {
     return [...this.tables.values()].filter((table) => table.stored.size).length
   }
 
+  visit(code: string) {
+    const table = this.tables.get(code)!
+    table.awake.fetch(new Request('https://salas/salas'))
+    return table.sockets.at(-1)!
+  }
+
   connect(send: Send) {
     let table: Table, socket: FakeSocket | undefined
     return {
@@ -121,6 +127,9 @@ export class Cloud {
         void table.awake.webSocketClose(socket as unknown as WebSocket)
       },
       silence: () => (socket!.silent = true),
+      get open() {
+        return socket?.readyState === FakeSocket.OPEN
+      },
     }
   }
 }

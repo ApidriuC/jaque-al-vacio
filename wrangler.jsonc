@@ -9,6 +9,9 @@
   "durable_objects": {
     "bindings": [{ "name": "SALAS", "class_name": "Sala" }]
   },
+  "ratelimits": [
+    { "name": "CONEXIONES", "namespace_id": "5183", "simple": { "limit": 20, "period": 60 } }
+  ],
   "exports": {
     "Sala": { "type": "durable-object", "storage": "sqlite" }
   }
