@@ -3,6 +3,7 @@ import { Hub } from '../server/hub'
 import { EMPTY_MS, GRACE_MS } from '../server/room'
 import app from '../worker/index'
 import { networkOf } from '../worker/network'
+import { MAX_ENTRIES, Portero, WINDOW_MS } from '../worker/portero'
 import { CHECK_MS, MAX_STRANGERS, SILENCE_MS } from '../worker/sala'
 import { Cloud, stubCloud } from './cloud'
 import type { ClientMessage, RoomState, ServerMessage } from '../src/net/protocol'
@@ -258,24 +259,40 @@ describe('topes contra el abuso', () => {
     expect(cloud.size).toBe(1)
   })
 
-  it('rechaza a la red que se pasa del tope sin molestar a las salas', async () => {
-    const reached: string[] = [], counts = new Map<string, number>()
+  it('bloquea un minuto a la red que se pasa del tope, sin tocar a las demás ni a las salas', async () => {
+    const reached: string[] = [], stores = new Map<string, Map<string, unknown>>(), porters = new Map<string, Portero>()
+    const porterOf = (network: string) => {
+      const stored = stores.get(network) ?? new Map<string, unknown>()
+      stores.set(network, stored)
+      const porter: Portero = porters.get(network) ?? new Portero({
+        storage: {
+          kv: { get: (key: string) => stored.get(key), put: (key: string, value: unknown) => stored.set(key, value) },
+          setAlarm: async (at: number) => void setTimeout(() => void porter.alarm(), at - Date.now()),
+          deleteAll: async () => stored.clear(),
+        },
+      } as unknown as DurableObjectState)
+      porters.set(network, porter)
+      return porter
+    }
     const env = {
       SALAS: { getByName: (code: string) => ({ fetch: async () => (reached.push(code), new Response(null, { status: 200 })) }) },
-      CONEXIONES: {
-        limit: async ({ key }: { key: string }) => {
-          counts.set(key, (counts.get(key) ?? 0) + 1)
-          return { success: counts.get(key)! <= 2 }
-        },
-      },
+      PORTERO: { getByName: porterOf },
     }
     const knock = async (address: string) => {
       const request = new Request('https://salas/salas?sala=ABCDE', { headers: { upgrade: 'websocket', 'cf-connecting-ip': address } })
       return (await app.fetch!(request as never, env as never)).status
     }
-    expect([await knock('2800:e2:1:2::1'), await knock('2800:e2:1:2:9:9:9:9'), await knock('2800:e2:1:2::ff')]).toEqual([200, 200, 429])
+    for (let i = 0; i < MAX_ENTRIES; i++) expect(await knock(`2800:e2:1:2::${i + 1}`)).toBe(200)
+    expect(await knock('2800:e2:1:2:9:9:9:9')).toBe(429)
     expect(await knock('190.1.2.3')).toBe(200)
-    expect(reached).toHaveLength(3)
+    expect(reached).toHaveLength(MAX_ENTRIES + 1)
+    expect(stores.get('190.1.2.3')!.size).toBe(0)
+
+    vi.advanceTimersByTime(WINDOW_MS / 2)
+    porters.clear()
+    expect(await knock('2800:e2:1:2::1')).toBe(429)
+    vi.advanceTimersByTime(WINDOW_MS / 2)
+    expect(await knock('2800:e2:1:2::1')).toBe(200)
   })
 
   it.each([

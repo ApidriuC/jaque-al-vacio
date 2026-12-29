@@ -27,7 +27,7 @@ Después, solo hay que repetir el paso 2 cuando cambie algo de `worker`, `server
 
 - Quien pierde la conexión tiene dos minutos para volver. Una sala sin nadie conectado se borra a los 15 minutos.
 - El plan gratis permite 100.000 solicitudes al día. Si se acaban, las salas dejan de abrir hasta las 00:00 UTC, sin cobros.
-- Cada red puede abrir unas 20 conexiones por minuto; las demás se rechazan sin llegar a la sala. El tope se cambia en `ratelimits`, en `wrangler.jsonc`, y Cloudflare lo cuenta de forma aproximada.
+- Cada red puede abrir 20 conexiones por minuto. Si se pasa, queda bloqueada un minuto y sus conexiones no llegan a las salas. El tope está en `worker/portero.ts`.
 - Una sala tiene como máximo cuatro conexiones sin puesto. A quien no puede entrar se le cierra la conexión.
 - Las conexiones rechazadas también gastan solicitudes del plan. Para frenarlas antes hace falta un dominio propio en Cloudflare, con reglas de filtrado.
 - `npm run rooms:dev` simula Cloudflare en el computador. En Windows no arranca si la ruta del proyecto es muy larga.
