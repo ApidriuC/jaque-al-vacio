@@ -1,5 +1,5 @@
 import { cleanCode, type Refusal } from '../src/net/protocol.ts'
-import { pickCode, readMessage, Room, type Send } from './room.ts'
+import { pickCode, readMessage, Room, type Choices, type Send } from './room.ts'
 
 const MAX_ROOMS = 2000
 
@@ -31,7 +31,7 @@ export class Hub {
         } else {
           if (message.type === 'create') {
             if (this.rooms.size >= MAX_ROOMS) return refuse('crowded')
-            room = this.open()
+            room = this.open(message)
           } else if (message.type === 'join' || message.type === 'resume') {
             room = this.rooms.get(cleanCode(message.code))
             if (!room) return refuse('missing')
@@ -49,11 +49,11 @@ export class Hub {
     }
   }
 
-  private open() {
+  private open(choices: Choices) {
     let code: string
     do code = pickCode()
     while (this.rooms.has(code))
-    const room = new Room(code)
+    const room = new Room(code, choices)
     this.rooms.set(code, room)
     return room
   }

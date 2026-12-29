@@ -1,5 +1,5 @@
 import { read, write } from '../game/settings'
-import { PING, PONG, ROOM_PARAMETER, ROOMS_PATH, type ClientMessage, type Refusal, type RoomState, type ServerMessage } from './protocol'
+import { PING, PONG, ROOM_PARAMETER, ROOMS_PATH, type ClientMessage, type Refusal, type RoomState, type ServerMessage, type Side } from './protocol'
 
 const SEAT_KEY = 'jaque-al-vacio:sala'
 const PULSE_MS = 20_000
@@ -52,8 +52,8 @@ export class RoomClient {
     return tabSeat()?.code ?? null
   }
 
-  create() {
-    this.start({ type: 'create' })
+  create(side?: Side, time?: string) {
+    this.start({ type: 'create', side, time })
   }
 
   join(code: string) {

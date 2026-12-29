@@ -4,7 +4,9 @@ import type { Outcome, Promotion } from '../game/match'
 import type { SettingsStore } from '../game/settings'
 import type { Side } from '../scene/materials'
 import type { PieceType } from '../scene/pieceGeometry'
-import { icon, meters } from './icons'
+import type { RoomState, Score } from '../net/protocol'
+import { clockFace, meters, spanishMove, stopwatch } from './format'
+import { icon } from './icons'
 import { Menu } from './menu'
 
 export interface DuelStatus {
@@ -13,14 +15,24 @@ export interface DuelStatus {
   number: number
   check: boolean
   lost: Record<Side, PieceType[]>
+  lead: number
+  ply: number
+  plies: number
+  san: string | undefined
 }
 
 const SIDE_NAME: Record<Side, string> = { w: 'blancas', b: 'negras' }
+const SURE_MS = 3000
+const LOW_MS = 20_000
 const PROMOTIONS: [Promotion, string][] = [['q', 'Dama'], ['r', 'Torre'], ['b', 'Alfil'], ['n', 'Caballo']]
 
 export class Ui {
   onPower: (power: PowerId) => void = () => {}
   onView: () => boolean = () => false
+  onLook: (ply: number) => void = () => {}
+  onDraw: () => void = () => {}
+  onDecline: () => void = () => {}
+  onResign: () => void = () => {}
   readonly menu: Menu
   private root = document.querySelector<HTMLElement>('#ui')!
   private veilElement = document.querySelector<HTMLElement>('.veil')!
@@ -29,6 +41,8 @@ export class Ui {
   private panel: HTMLElement
   private toastElement: HTMLElement
   private toastTimer = 0
+  private ply = 0
+  private plies = 0
 
   constructor(settings: SettingsStore, campaign: Campaign) {
     this.root.innerHTML = `
@@ -38,8 +52,34 @@ export class Ui {
           <p class="mission-goal"></p>
           <ol class="steps" aria-label="Jugadas"></ol>
           <div class="footholds" role="img"></div>
-          <div class="lost"></div>
+          <p class="stopwatch" role="timer" aria-label="Tiempo en este nivel">${icon('clock')}<span></span></p>
+          <div class="players">
+            ${(['b', 'w'] as const).map((side) => `
+              <div class="player" data-side="${side}">
+                <strong>${icon('p')}<span></span></strong><b class="lead"></b><time hidden></time>
+                <div class="taken" role="img"></div>
+              </div>`).join('')}
+          </div>
+          <p class="score"></p>
         </header>
+        <div class="duel-tools">
+          <div class="offer" role="status" hidden>
+            <p>Tu rival te ofrece tablas.</p>
+            <button type="button" data-accept>Aceptar</button>
+            <button type="button" data-decline>Rechazar</button>
+          </div>
+          <nav class="history" aria-label="Jugadas anteriores">
+            <button type="button" data-look="first" aria-label="Ir al comienzo">${icon('first')}</button>
+            <button type="button" data-look="prev" aria-label="Jugada anterior" title="Jugada anterior (←)">${icon('prev')}</button>
+            <output></output>
+            <button type="button" data-look="next" aria-label="Jugada siguiente" title="Jugada siguiente (→)">${icon('next')}</button>
+            <button type="button" data-look="last" aria-label="Volver a la partida">${icon('last')}</button>
+          </nav>
+          <div class="deal">
+            <button type="button" data-draw>${icon('half')}<span>Tablas</span></button>
+            <button type="button" data-resign>${icon('flag')}<span>Rendirse</span></button>
+          </div>
+        </div>
         <div class="altimeter" aria-hidden="true">
           <span class="peak">${meters(ALTITUDES.at(-1)!)}</span>
           <div class="track"><div class="fill"></div><ol></ol><div class="needle"><span></span></div></div>
@@ -77,11 +117,47 @@ export class Ui {
     const flip = () => paint(this.onView())
     view.addEventListener('click', flip)
     paint(false)
+    this.root.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((button) =>
+      button.addEventListener('click', () => this.look(button.dataset.look!)))
+    this.find('[data-accept]').addEventListener('click', () => this.onDraw())
+    this.find('[data-decline]').addEventListener('click', () => this.onDecline())
+    this.twice('[data-draw]', () => this.onDraw())
+    this.twice('[data-resign]', () => this.onResign())
     addEventListener('keydown', (e) => {
       if (this.menu.isOpen) return
       const key = e.key.toLowerCase()
       if (key === 'm') toggle()
       if (key === 'v' && !view.hidden) flip()
+      const step = { arrowleft: 'prev', arrowright: 'next', home: 'first', end: 'last' }[key]
+      if (step && this.panel.hidden && !this.hud.hidden && this.hud.classList.contains('duel')) this.look(step)
+    })
+  }
+
+  private look(step: string) {
+    const target = { first: 0, prev: this.ply - 1, next: this.ply + 1, last: this.plies }[step]!
+    if (target >= 0 && target <= this.plies && target !== this.ply) this.onLook(target)
+  }
+
+  // El primer toque pregunta y el segundo confirma; si no llega, el botón vuelve solo a como estaba.
+  private twice(selector: string, act: () => void) {
+    const button = this.find(selector), label = button.querySelector('span')!
+    let timer = 0, text = ''
+    const calm = () => {
+      clearTimeout(timer)
+      timer = 0
+      label.textContent = text
+      button.classList.remove('sure')
+    }
+    button.addEventListener('click', () => {
+      if (timer) {
+        calm()
+        act()
+        return
+      }
+      text = label.textContent!
+      label.textContent = '¿Seguro?'
+      button.classList.add('sure')
+      timer = window.setTimeout(calm, SURE_MS)
     })
   }
 
@@ -133,14 +209,67 @@ export class Ui {
     this.setTraveling(false)
   }
 
-  showDuel({ me, turn, number, check, lost }: DuelStatus) {
+  showDuel({ me, turn, number, check, lost, lead, ply, plies, san }: DuelStatus) {
     this.openHud(true)
+    this.ply = ply
+    this.plies = plies
+    const viewing = ply < plies
     this.find('.mission-name').textContent = !me ? `Juegan ${SIDE_NAME[turn]}` : turn === me ? 'Tu turno' : 'Juega tu rival'
-    this.find('.mission-goal').textContent = `Jugada ${number}${check ? ', en jaque' : ''}${me ? `. Llevas las ${SIDE_NAME[me]}.` : ''}`
-    this.find('.lost').innerHTML = (['w', 'b'] as const)
-      .filter((side) => lost[side].length)
-      .map((side) => `<div class="${side}" role="img" aria-label="Fichas ${SIDE_NAME[side]} capturadas: ${lost[side].length}">${lost[side].map((type) => icon(type as Promotion | 'p')).join('')}</div>`)
-      .join('')
+    this.find('.mission-goal').textContent = viewing ? 'Estás viendo una jugada anterior.' : `Jugada ${number}${check ? ', en jaque' : ''}${me ? `. Llevas las ${SIDE_NAME[me]}.` : ''}`
+
+    this.find('.players').classList.toggle('flipped', me === 'b')
+    for (const side of ['w', 'b'] as const) {
+      const card = this.find(`.player[data-side=${side}]`), won = lost[side === 'w' ? 'b' : 'w']
+      const ahead = side === 'w' ? lead : -lead
+      card.classList.toggle('playing', side === turn)
+      card.querySelector('strong span')!.textContent = !me ? (side === 'w' ? 'Blancas' : 'Negras') : side === me ? 'Tú' : 'Tu rival'
+      const points = card.querySelector<HTMLElement>('.lead')!
+      points.textContent = ahead > 0 ? `+${ahead}` : ''
+      points.title = 'Ventaja en puntos: la dama vale 9, la torre 5, el alfil y el caballo 3 y el peón 1'
+      const taken = card.querySelector('.taken')!
+      taken.setAttribute('aria-label', `Fichas capturadas: ${won.length}`)
+      taken.innerHTML = won.map((type) => icon(type)).join('')
+    }
+
+    const history = this.find('.history')
+    history.classList.toggle('viewing', viewing)
+    history.querySelector('output')!.textContent = san ? `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${spanishMove(san)}` : 'Comienzo'
+    const enable = (step: string, on: boolean) => (history.querySelector<HTMLButtonElement>(`[data-look=${step}]`)!.disabled = !on)
+    enable('first', ply > 0)
+    enable('prev', ply > 0)
+    enable('next', viewing)
+    enable('last', viewing)
+  }
+
+  setClocks(clocks: { w: number; b: number; turn: Side | null } | null) {
+    for (const side of ['w', 'b'] as const) {
+      const face = this.find(`.player[data-side=${side}] time`)
+      face.hidden = !clocks
+      if (!clocks) continue
+      const text = clockFace(clocks[side])
+      if (face.textContent !== text) face.textContent = text
+      face.classList.toggle('running', clocks.turn === side)
+      face.classList.toggle('low', clocks[side] < LOW_MS)
+    }
+  }
+
+  setDeal(offer: RoomState['offer'], enabled: boolean) {
+    this.find('.offer').hidden = offer !== 'rival' || !enabled
+    const draw = this.find<HTMLButtonElement>('[data-draw]')
+    draw.hidden = offer === 'rival'
+    draw.disabled = !enabled || offer === 'mine' || offer === 'spent'
+    draw.title = offer === 'mine' ? 'Tu rival todavía no responde' : offer === 'spent' ? 'Podrás volver a ofrecerlas en un par de jugadas' : ''
+    if (!draw.classList.contains('sure')) draw.querySelector('span')!.textContent = offer === 'mine' ? 'Ofrecidas' : 'Tablas'
+    this.find<HTMLButtonElement>('[data-resign]').disabled = !enabled
+  }
+
+  setScore(score: Score | null) {
+    const { won, lost, drawn } = score ?? { won: 0, lost: 0, drawn: 0 }
+    const many = (count: number, one: string) => `<b>${count}</b> ${count === 1 ? one : `${one}s`}`
+    const text = won + lost + drawn ? `${many(won, 'ganada')}, ${many(lost, 'perdida')}${drawn ? ` y <b>${drawn}</b> en tablas` : ''}` : ''
+    this.find('.score').innerHTML = text
+    const tally = this.panel.querySelector('.tally')
+    if (tally) tally.innerHTML = text && `En esta sala: ${text}.`
   }
 
   showHud(campaign: Campaign) {
@@ -149,10 +278,16 @@ export class Ui {
     this.find('.mission-name').textContent = level.name
     this.find('.mission-goal').textContent = `${level.goal}. Juegan blancas.`
     this.setProgress(0, level.steps.length)
+    this.setTime(campaign.save.spent)
     this.setFootholds(campaign.footholds, campaign.rules.footholds)
     this.setPowers(campaign, false)
     this.setAltitude(level.altitude)
     this.find('.altimeter ol').querySelectorAll('li').forEach((li, i) => li.classList.toggle('done', i <= campaign.save.level))
+  }
+
+  setTime(seconds: number) {
+    const face = this.find('.stopwatch span'), text = stopwatch(seconds)
+    if (face.textContent !== text) face.textContent = text
   }
 
   setProgress(done: number, total: number) {
@@ -234,10 +369,11 @@ export class Ui {
       this.panel.querySelector(selector)?.addEventListener('click', handler)
   }
 
-  showVictory(level: Level, onContinue: () => void) {
+  showVictory(level: Level, spent: number, total: number, onContinue: () => void) {
     this.openPanel('victory', `
       <h2>${level.name}</h2>
       <p>${level.lesson}</p>
+      <p class="spent">${icon('clock')}<span>Lo resolviste en <b>${stopwatch(spent)}</b>${total > spent + 1 ? `. Llevas <b>${stopwatch(total)}</b> en toda la subida` : ''}.</span></p>
       <div class="actions"><button class="primary" type="button">${level.boss ? 'Subir a la cima' : 'Seguir subiendo'}</button></div>
     `)
     this.onClick('.primary', onContinue)
@@ -285,6 +421,7 @@ export class Ui {
     this.openPanel('victory', `
       <h2>${title}</h2>
       <p>${reason}<span class="rematch"></span></p>
+      <p class="tally"></p>
       <div class="actions">
         <button class="primary" type="button">Jugar otra</button>
         <button class="link" type="button">Volver al inicio</button>
@@ -304,12 +441,12 @@ export class Ui {
     text.textContent = note && ` ${note}`
   }
 
-  showSummit(falls: number, seconds: number, onAgain: () => void) {
+  showSummit(falls: number, seconds: number, solved: { name: string; seconds: number }[], onAgain: () => void) {
     this.hud.hidden = true
-    const minutes = Math.floor(seconds / 60), rest = Math.round(seconds % 60)
     this.openPanel('summit', `
       <h2>Llegaste a la cima</h2>
-      <p>Diez mates clásicos, ${minutes} min ${rest} s pensando y ${falls === 0 ? 'ninguna caída' : falls === 1 ? 'una caída' : `${falls} caídas`}.</p>
+      <p>Diez mates clásicos, <b>${stopwatch(seconds)}</b> pensando y ${falls === 0 ? 'ninguna caída' : falls === 1 ? 'una caída' : `${falls} caídas`}.</p>
+      <ol class="times">${solved.map(({ name, seconds }) => `<li><span>${name}</span><b>${stopwatch(seconds)}</b></li>`).join('')}</ol>
       <div class="actions"><button class="primary" type="button">Volver al inicio</button></div>
     `)
     this.onClick('.primary', onAgain)

@@ -1,3 +1,5 @@
+import { TIMES } from '../net/protocol'
+
 export type Difficulty = 'calm' | 'normal' | 'extreme'
 export type Graphics = 'auto' | 'high' | 'saver'
 
@@ -13,6 +15,8 @@ export const GRAPHICS: Record<Graphics, { name: string; description: string }> =
   saver: { name: 'Ahorro', description: 'Menos resolución y 30 cuadros por segundo. Cuida la batería.' },
 }
 
+export const SEATS = { random: { name: 'Al azar' }, w: { name: 'Blancas' }, b: { name: 'Negras' } }
+
 export interface Settings {
   volume: number
   effects: number
@@ -22,10 +26,12 @@ export interface Settings {
   graphics: Graphics
   shake: boolean
   turnCamera: boolean
+  seat: keyof typeof SEATS
+  time: string
 }
 
 const STORAGE_KEY = 'jaque-al-vacio:ajustes'
-const DEFAULTS: Settings = { volume: 0.8, effects: 1, wind: 0.85, muted: false, difficulty: 'normal', graphics: 'auto', shake: true, turnCamera: true }
+const DEFAULTS: Settings = { volume: 0.8, effects: 1, wind: 0.85, muted: false, difficulty: 'normal', graphics: 'auto', shake: true, turnCamera: true, seat: 'random', time: '' }
 
 export class SettingsStore {
   readonly values: Settings
@@ -35,6 +41,8 @@ export class SettingsStore {
     this.values = { ...DEFAULTS, ...read(STORAGE_KEY) }
     if (!(this.values.difficulty in DIFFICULTIES)) this.values.difficulty = 'normal'
     if (!(this.values.graphics in GRAPHICS)) this.values.graphics = 'auto'
+    if (!(this.values.seat in SEATS)) this.values.seat = 'random'
+    if (!TIMES.includes(this.values.time)) this.values.time = ''
   }
 
   set<K extends keyof Settings>(key: K, value: Settings[K]) {

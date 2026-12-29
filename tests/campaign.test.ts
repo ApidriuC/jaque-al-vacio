@@ -96,6 +96,32 @@ describe('partidas guardadas', () => {
     expect(campaign.save.route).toEqual(route)
   })
 
+  it('guarda el tiempo de cada nivel resuelto y empieza de cero en el siguiente', () => {
+    const campaign = new Campaign('normal')
+    campaign.save.spent = 42
+    campaign.solve()
+    campaign.advance()
+    expect(campaign.save.spent).toBe(0)
+    campaign.save.spent = 10
+    campaign.store(0)
+    campaign.solve()
+    campaign.advance()
+    expect(campaign.solved.map(({ seconds }) => seconds)).toEqual([42, 10])
+    campaign.restore(0)
+    expect(campaign.solved.map(({ seconds }) => seconds)).toEqual([42])
+    campaign.restart('normal')
+    expect(campaign.solved).toEqual([])
+  })
+
+  it('no inventa el tiempo de los niveles subidos con una versión anterior', () => {
+    storage.set('jaque-al-vacio', JSON.stringify({ level: 3, route: FIRST_ROUTE, falls: 0, seconds: 80 }))
+    const campaign = new Campaign('normal')
+    campaign.save.spent = 7
+    campaign.solve()
+    campaign.persist()
+    expect(new Campaign('normal').solved.map(({ seconds }) => seconds)).toEqual([7])
+  })
+
   it('una ruta dañada se vuelve a sortear', () => {
     storage.set('jaque-al-vacio', JSON.stringify({ level: 0, route: ['opera', 'otra'] }))
     expect(isRoute(new Campaign('normal').save.route)).toBe(true)

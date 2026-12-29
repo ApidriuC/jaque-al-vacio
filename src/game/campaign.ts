@@ -20,13 +20,15 @@ export interface Save {
   powers: Counts
   falls: number
   seconds: number
+  spent: number
+  times: number[]
   difficulty: Difficulty
 }
 export interface Slot extends Save {
   savedAt: number
 }
 
-const emptySave = (difficulty: Difficulty, previous?: string[]): Save => ({ level: 0, route: drawRoute(previous), powers: { rope: 0, hawk: 0, whisper: 0 }, falls: 0, seconds: 0, difficulty })
+const emptySave = (difficulty: Difficulty, previous?: string[]): Save => ({ level: 0, route: drawRoute(previous), powers: { rope: 0, hawk: 0, whisper: 0 }, falls: 0, seconds: 0, spent: 0, times: [], difficulty })
 
 function sane(raw: Partial<Save> | null, difficulty: Difficulty): Save {
   const save = { ...emptySave(difficulty), ...raw }
@@ -34,6 +36,7 @@ function sane(raw: Partial<Save> | null, difficulty: Difficulty): Save {
   if (!isRoute(raw?.route)) save.route = save.level ? FIRST_ROUTE : drawRoute()
   if (!(save.difficulty in DIFFICULTIES)) save.difficulty = difficulty
   save.powers = { ...emptySave(difficulty).powers, ...save.powers }
+  save.times = Array.isArray(save.times) ? [...save.times] : []
   return save
 }
 
@@ -101,9 +104,20 @@ export class Campaign {
     return [2, 5, 8].includes(this.save.level)
   }
 
+  solve() {
+    this.save.times[this.save.level] = this.save.spent
+  }
+
+  // Las partidas guardadas con una versión anterior no traen el tiempo de los niveles ya subidos.
+  get solved() {
+    const { times, route } = this.save
+    return times.flatMap((seconds, level) => (seconds === null ? [] : [{ name: levelAt(route, level).name, seconds }]))
+  }
+
   advance() {
     if (this.save.level === ALTITUDES.length - 1) return false
     this.save.level++
+    this.save.spent = 0
     this.persist()
     return true
   }
@@ -115,7 +129,7 @@ export class Campaign {
 
   // Se guarda el comienzo del nivel: lo ganado a mitad de una subida todavía no cuenta.
   store(index: number) {
-    this.slots[index] = { ...this.save, powers: { ...this.atLevelStart }, savedAt: Date.now() }
+    this.slots[index] = { ...this.save, powers: { ...this.atLevelStart }, times: [...this.save.times], savedAt: Date.now() }
     return write(SLOTS_KEY, this.slots)
   }
 

@@ -91,7 +91,7 @@ export class Sala {
     if (message.type === 'create') {
       const { newCode } = badgeOf(socket)
       if (!newCode || this.room) return line({ type: 'refused', reason: 'crowded' })
-      this.room = new Room(newCode)
+      this.room = new Room(newCode, message)
     } else if (message.type !== 'join' && message.type !== 'resume') return
     if (!this.room) return line({ type: 'refused', reason: 'missing' })
     const token = this.room.enter(message, line)

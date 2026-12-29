@@ -78,7 +78,13 @@ interface Body {
   radius: number
   age: number
   gustAt: number
+  life: number
+  scale: number
 }
+
+const SHRINK_SECONDS = 0.35
+const SHARD_SECONDS = 1
+const LAUNCH_SECONDS = 2.4
 
 const chunkGeometry = new THREE.DodecahedronGeometry(0.06, 0)
 
@@ -139,17 +145,19 @@ export class Debris {
 
   launch(object: THREE.Object3D, velocity: THREE.Vector3, spin: number) {
     this.group.attach(object)
-    this.add(object, velocity, 0.3, spin, 99)
+    this.add(object, velocity, 0.3, spin, LAUNCH_SECONDS, Infinity)
   }
 
-  private add(pivot: THREE.Object3D, velocity: THREE.Vector3, radius: number, spin: number, gustAt?: number) {
+  private add(pivot: THREE.Object3D, velocity: THREE.Vector3, radius: number, spin: number, life = SHARD_SECONDS + Math.random() * 0.4, gustAt = 0.4 + Math.random() * 0.25) {
     this.group.add(pivot)
     this.bodies.push({
       pivot, velocity, radius,
       axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
       spin: spin * (0.4 + Math.random() * 0.6),
       age: 0,
-      gustAt: gustAt ?? 1.1 + Math.random() * 0.8,
+      gustAt,
+      life,
+      scale: pivot.scale.x,
     })
   }
 
@@ -176,7 +184,9 @@ export class Debris {
         body.spin *= 0.6
       }
       pivot.quaternion.premultiply(turn.setFromAxisAngle(body.axis, body.spin * dt))
-      if (p.y > -45 && body.age < 9) return true
+      const left = body.life - body.age
+      if (left < SHRINK_SECONDS) pivot.scale.setScalar(body.scale * Math.max(0.01, left / SHRINK_SECONDS))
+      if (p.y > -45 && left > 0) return true
       this.group.remove(pivot)
       return false
     })

@@ -24,6 +24,7 @@
 | 🎒 **Morrales abandonados** | A mitad de camino encuentras uno y solo te cabe una cosa: una **Cuerda** que te salva de una caída, un **Ojo de halcón** que muestra lo que ataca el rival o un **Susurro** que te da una pista. |
 | 👑 **Un jefe en la cumbre** | Rematas como Morphy en la Ópera de París o como Anderssen en la Inmortal y la Siempreviva. |
 | 💀 **Duelo de entes** | Ajedrez completo contra otra persona, por internet o en el mismo dispositivo. El que gana remata al otro con una guadaña. |
+| ⏱️ **Contra el reloj** | De un minuto a media hora en los duelos, o sin tiempo. En la montaña, un cronómetro guarda lo que tardaste en cada mate. |
 | 🚩 **Tu bandera en la cima** | Si llegas a los 4.810 metros, la clavas y se queda ondeando. |
 
 <p align="center">
@@ -43,7 +44,16 @@
 | **Normal** | 3 | Como debe ser |
 | **Extrema** | 1 | Sin marcar las jugadas posibles, y una vez en partida ya no puedes bajarla |
 
-En el computador, `V` cambia a la vista desde arriba, `M` silencia y `Esc` abre el menú.
+**Los duelos.** Al crear la sala eliges tus fichas y el tiempo de cada uno. En pantalla ves los relojes, las fichas capturadas y quién va ganando: un +3 son tres puntos de ventaja. Mientras juega tu rival puedes dejar lista tu próxima jugada, o repasar las anteriores con las flechas. Y si la cosa se pone fea, ahí mismo ofreces tablas o te rindes.
+
+| Control | En el computador | En el celular |
+| --- | --- | --- |
+| Acercarse o alejarse | La rueda del ratón, o `+` y `-` | Pellizcando la pantalla |
+| Ver jugadas anteriores | `←` y `→` | Las flechas de la pantalla |
+| Cancelar una jugada anticipada | Clic derecho, o clic en una casilla vacía | Tocar una casilla vacía |
+| Ver desde arriba | `V` | El botón de la cuadrícula |
+| Silenciar | `M` | En Opciones |
+| Abrir el menú | `Esc` | El botón del menú |
 
 <p align="center">
   <img src="docs/dispositivos.jpg" alt="El juego en un computador y en dos celulares" width="100%">

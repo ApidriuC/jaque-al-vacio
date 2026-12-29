@@ -1,12 +1,13 @@
 import { SLOT_COUNT, type Campaign, type Slot } from '../game/campaign'
 import { levelAt } from '../game/levels'
 import type { RoomView } from '../game/online'
-import { CODE_LENGTH, cleanCode } from '../net/protocol'
+import { CODE_LENGTH, cleanCode, TIMES } from '../net/protocol'
 import { hasRooms } from '../net/room'
-import { DIFFICULTIES, GRAPHICS, type Difficulty, type Settings, type SettingsStore } from '../game/settings'
-import { icon, meters } from './icons'
+import { DIFFICULTIES, GRAPHICS, SEATS, type Difficulty, type Settings, type SettingsStore } from '../game/settings'
+import { meters, timeLabel, timeName } from './format'
+import { icon } from './icons'
 
-export type Screen = 'main' | 'new' | 'save' | 'load' | 'options' | 'duel' | 'local' | 'invite' | 'room'
+export type Screen = 'main' | 'new' | 'save' | 'load' | 'options' | 'duel' | 'local' | 'invite' | 'create' | 'room'
 
 export interface MenuHost {
   place(): 'title' | 'climb' | 'duel' | 'online'
@@ -30,6 +31,7 @@ export interface MenuHost {
 }
 
 const dateFormat = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const CLOCKS = Object.fromEntries(['', ...TIMES].map((time) => [time, { name: time ? timeLabel(time) : 'Sin tiempo' }]))
 const percent = (value: number) => `${Math.round(value * 100)} %`
 
 export class Menu {
@@ -109,7 +111,7 @@ export class Menu {
 
   private show() {
     const screen = this.trail[this.trail.length - 1]
-    const pages = { main: () => this.mainPage(), new: () => this.newPage(), save: () => this.slotsPage(true), load: () => this.slotsPage(false), options: () => this.optionsPage(), duel: () => (hasRooms ? this.duelPage() : this.localPage()), local: () => this.localPage(), invite: () => this.invitePage(), room: () => this.roomPage() }
+    const pages = { main: () => this.mainPage(), new: () => this.newPage(), save: () => this.slotsPage(true), load: () => this.slotsPage(false), options: () => this.optionsPage(), duel: () => (hasRooms ? this.duelPage() : this.localPage()), local: () => this.localPage(), invite: () => this.invitePage(), create: () => this.createPage(), room: () => this.roomPage() }
     this.root.dataset.screen = screen
     pages[screen]()
     this.root.scrollTop = 0
@@ -192,7 +194,7 @@ export class Menu {
         ${saved ? `<button type="button" data-saved>Volver a la sala ${saved}</button>` : ''}
         <button type="button" data-local>Jugar los dos en este dispositivo</button>
       </nav>`)
-    this.on('[data-create]', () => host.createRoom())
+    this.on('[data-create]', () => this.open('create'))
     this.on('[data-saved]', () => host.joinRoom(saved!))
     this.on('[data-local]', () => this.open('local'))
     const input = this.root.querySelector<HTMLInputElement>('#room-code')!
@@ -205,6 +207,52 @@ export class Menu {
       event.preventDefault()
       if (!enter.disabled) host.joinRoom(input.value)
     })
+  }
+
+  private timePicker(legend: string) {
+    const { time } = this.settings.values
+    return `
+      <fieldset class="field wide">
+        <legend>${legend}</legend>
+        <div class="segments grid">${this.choices('time', CLOCKS, time)}</div>
+        <p class="note" data-note="time">${this.describeTime(time)}</p>
+      </fieldset>`
+  }
+
+  private describeTime(time: string) {
+    return time ? `${timeName(time)}. A quien se le acabe, pierde.` : 'Cada quien piensa lo que quiera.'
+  }
+
+  private watchTime() {
+    this.on('input[name=time]', (input) => {
+      const { value } = input as HTMLInputElement
+      this.settings.set('time', value)
+      this.root.querySelector('[data-note=time]')!.textContent = this.describeTime(value)
+    }, 'change')
+  }
+
+  private createPage() {
+    const { settings, host } = this
+    const notes = {
+      random: 'Se sortean al empezar y se cambian en cada revancha.',
+      w: 'Empiezas tú. Las conservas en las revanchas.',
+      b: 'Empieza tu rival. Las conservas en las revanchas.',
+    }
+    this.page('Crear una sala', `
+      <fieldset class="field wide">
+        <legend>Tus fichas</legend>
+        <div class="segments">${this.choices('seat', SEATS, settings.values.seat)}</div>
+        <p class="note" data-note="seat">${notes[settings.values.seat]}</p>
+      </fieldset>
+      ${this.timePicker('Tiempo')}
+      <button type="button" class="primary" data-open data-first>Crear la sala</button>`)
+    this.on('input[name=seat]', (input) => {
+      const value = (input as HTMLInputElement).value as Settings['seat']
+      settings.set('seat', value)
+      this.root.querySelector('[data-note=seat]')!.textContent = notes[value]
+    }, 'change')
+    this.watchTime()
+    this.on('[data-open]', () => host.createRoom())
   }
 
   private invitePage() {
@@ -223,7 +271,7 @@ export class Menu {
   private roomPage() {
     const room = this.host.room()
     this.shownRoom = JSON.stringify(room)
-    const { code, link, invited, stalled, status } = room
+    const { code, link, invited, stalled, status, rules } = room
     const local = ['localhost', '127.0.0.1'].includes(location.hostname)
     this.page(invited ? `Sala ${code}` : 'Tu sala', `
       ${invited || !code ? '' : `
@@ -233,6 +281,7 @@ export class Menu {
         ${local ? '<p class="warning">Este enlace solo abre en este computador, porque el juego está corriendo aquí y no en internet.</p>' : ''}
         <button type="button" class="primary" data-share data-first>${'share' in navigator ? 'Compartir el enlace' : 'Copiar el enlace'}</button>`}
       <p class="status" role="status">${status}</p>
+      ${rules ? `<p>${rules}</p>` : ''}
       ${stalled ? '<nav class="entries"><button type="button" data-local>Jugar los dos en este dispositivo</button></nav>' : ''}`)
     this.on('[data-local]', () => {
       this.host.leaveRoom()
@@ -262,9 +311,11 @@ export class Menu {
     this.page(hasRooms ? 'En este dispositivo' : 'Dos jugadores', `
       <p>Los dos juegan aquí mismo y se turnan. La partida se guarda sola en cada jugada.</p>
       ${this.toggle('turnCamera', 'Girar la cámara en cada turno', settings.values.turnCamera)}
-      <button type="button" class="primary" data-start data-first>${moves ? `Seguir en la jugada ${Math.floor(moves / 2) + 1}` : 'Empezar la partida'}</button>
-      ${moves ? '<nav class="entries"><button type="button" data-fresh>Empezar otra</button></nav>' : ''}`)
+      ${moves ? `<button type="button" class="primary" data-start data-first>Seguir en la jugada ${Math.floor(moves / 2) + 1}</button>` : ''}
+      ${this.timePicker(moves ? 'Tiempo para una nueva' : 'Tiempo')}
+      <button type="button" class="${moves ? 'link' : 'primary'}" ${moves ? 'data-fresh' : 'data-start data-first'}>${moves ? 'Empezar otra' : 'Empezar la partida'}</button>`)
     this.watchToggles()
+    this.watchTime()
     this.on('[data-start]', () => host.startDuel(moves > 0))
     this.on('[data-fresh]', () => host.startDuel(false))
   }

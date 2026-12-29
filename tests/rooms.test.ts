@@ -1,11 +1,13 @@
+import { Chess } from 'chess.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hub } from '../server/hub'
-import { EMPTY_MS, GRACE_MS } from '../server/room'
+import { EMPTY_MS, GRACE_MS, Room, type RoomData } from '../server/room'
 import app from '../worker/index'
 import { networkOf } from '../worker/network'
 import { MAX_ENTRIES, Portero, WINDOW_MS } from '../worker/portero'
 import { CHECK_MS, MAX_STRANGERS, SILENCE_MS } from '../worker/sala'
 import { Cloud, stubCloud } from './cloud'
+import { canMate } from '../src/net/clock'
 import type { ClientMessage, RoomState, ServerMessage } from '../src/net/protocol'
 
 let hub: Hub | Cloud
@@ -34,8 +36,8 @@ function visitor(first?: ClientMessage) {
   return client
 }
 
-function duel() {
-  const host = visitor({ type: 'create' })
+function duel(choices: { side?: 'w' | 'b'; time?: string } = {}) {
+  const host = visitor({ type: 'create', ...choices })
   const guest = visitor({ type: 'join', code: host.state.code })
   const [white, black] = host.state.side === 'w' ? [host, guest] : [guest, host]
   return { host, guest, white, black }
@@ -179,6 +181,92 @@ describe.each(hosts)('salas %s', (_, host) => {
     expect(hub.size).toBe(0)
   })
 
+  it('el creador escoge su bando y lo conserva en la revancha', () => {
+    for (const side of ['w', 'b'] as const) {
+      const game = duel({ side })
+      expect(game.host.state).toMatchObject({ side, swaps: false })
+      game.white.say({ type: 'resign' })
+      game.host.say({ type: 'rematch' })
+      game.guest.say({ type: 'rematch' })
+      expect(game.host.state).toMatchObject({ side, game: 1 })
+    }
+  })
+
+  it('lleva el marcador de la sala partida a partida', () => {
+    const game = duel({ side: 'w' })
+    const again = () => [game.host, game.guest].forEach((player) => player.say({ type: 'rematch' }))
+    game.guest.say({ type: 'resign' })
+    expect([game.host.state.score, game.guest.state.score]).toEqual([{ won: 1, lost: 0, drawn: 0 }, { won: 0, lost: 1, drawn: 0 }])
+    again()
+    play(game, 'f3', 'e5', 'g4', 'Qh4#')
+    expect(game.host.state.score).toEqual({ won: 1, lost: 1, drawn: 0 })
+    again()
+    game.host.say({ type: 'draw' })
+    game.guest.say({ type: 'draw' })
+    expect(game.guest.state.score).toEqual({ won: 1, lost: 1, drawn: 1 })
+  })
+
+  it('las tablas necesitan a los dos, y jugar o rechazar las descarta', () => {
+    const game = duel()
+    game.white.say({ type: 'draw' })
+    expect([game.white.state.offer, game.black.state.offer]).toEqual(['mine', 'rival'])
+    game.black.say({ type: 'decline' })
+    expect([game.white.state.offer, game.black.state.offer]).toEqual(['spent', null])
+    game.white.say({ type: 'draw' })
+    expect(game.black.state.offer).toBeNull()
+
+    play(game, 'e4')
+    game.black.say({ type: 'draw' })
+    game.black.say({ type: 'move', ply: 1, san: 'e5' })
+    expect(game.white.state.offer).toBe('rival')
+    game.white.say({ type: 'move', ply: 2, san: 'Nf3' })
+    expect(game.black.state).toMatchObject({ offer: 'spent', ending: null })
+    game.black.say({ type: 'move', ply: 3, san: 'Nc6' })
+    game.white.say({ type: 'draw' })
+    game.black.say({ type: 'draw' })
+    expect(game.white.state).toMatchObject({ ending: { winner: null, cause: 'draw' } })
+  })
+
+  it('el reloj corre desde la segunda jugada, descuenta al del turno y suma los segundos extra', () => {
+    const game = duel({ time: '3+2' })
+    vi.advanceTimersByTime(60_000)
+    play(game, 'e4')
+    vi.advanceTimersByTime(60_000)
+    expect(game.white.state.clock).toMatchObject({ w: 180_000, b: 180_000, turn: null })
+    game.black.say({ type: 'move', ply: 1, san: 'd5' })
+    const { delay } = game.white.state.clock!
+    expect(delay).toBeGreaterThan(0)
+    vi.advanceTimersByTime(delay + 10_000)
+    game.white.say({ type: 'move', ply: 2, san: 'exd5' })
+    expect(game.black.state.clock).toMatchObject({ w: 172_000, b: 180_000, turn: 'b' })
+    expect(game.black.state.clock!.delay).toBeGreaterThan(delay)
+  })
+
+  it('al acabarse el tiempo gana el rival, sin que nadie mande nada', () => {
+    const game = duel({ time: '1+0' })
+    play(game, 'e4', 'e5')
+    vi.advanceTimersByTime(59_000)
+    expect(game.black.state.ending).toBeNull()
+    vi.advanceTimersByTime(3000)
+    expect(game.black.state).toMatchObject({ ending: { winner: 'b', cause: 'time' }, clock: { w: 0, turn: null }, score: { won: 1 } })
+    game.white.say({ type: 'move', ply: 2, san: 'Nf3' })
+    expect(game.black.state.moves).toHaveLength(2)
+  })
+
+  it('una revancha con tiempo empieza con los relojes llenos', () => {
+    const game = duel({ time: '1+0' })
+    play(game, 'e4', 'e5')
+    vi.advanceTimersByTime(70_000)
+    game.white.say({ type: 'rematch' })
+    game.black.say({ type: 'rematch' })
+    expect(game.host.state).toMatchObject({ game: 1, time: '1+0', clock: { w: 60_000, b: 60_000, turn: null } })
+  })
+
+  it('sin tiempo no hay reloj, y un tiempo inventado se ignora', () => {
+    expect(duel().host.state).toMatchObject({ time: null, clock: null })
+    expect(duel({ time: '0+0' }).host.state.clock).toBeNull()
+  })
+
   it('ignora mensajes que no entiende', () => {
     const host = visitor({ type: 'create' })
     for (const text of ['', 'null', '[]', '{"type":"move"}', '{"type":"move","ply":"0","san":{}}', '{"type":"otro"}']) host.raw(text)
@@ -301,4 +389,24 @@ describe('topes contra el abuso', () => {
     ['2800:e2::1', '2800:e2:0:0'],
     ['2800::5:6:7:8:9', '2800:0:0:5'],
   ])('reconoce la red de %s', (address, network) => expect(networkOf(address)).toBe(network))
+})
+
+it('una sala guardada por una versión anterior se puede seguir jugando', () => {
+  const seats = [{ token: 'uno', side: 'w', gone: false, wantsRematch: false }, { token: 'dos', side: 'b', gone: false, wantsRematch: false }]
+  const old = { code: 'ABCDE', seats, started: true, game: 2, moves: ['e4', 'e5'], ending: null, waiting: null, deadline: 0 }
+  const room = new Room(old as unknown as RoomData), heard: RoomState[] = []
+  room.enter({ type: 'resume', code: 'ABCDE', token: 'uno' }, (message) => heard.push(message as RoomState))
+  room.receive('uno', { type: 'move', ply: 2, san: 'Nf3' })
+  expect(heard.at(-1)).toMatchObject({ moves: ['e4', 'e5', 'Nf3'], clock: null, swaps: true, offer: null, score: { won: 0, lost: 0, drawn: 0 } })
+  room.receive('uno', { type: 'resign' })
+  expect(heard.at(-1)!.score).toEqual({ won: 0, lost: 1, drawn: 0 })
+})
+
+describe('fichas suficientes para ganar por tiempo', () => {
+  it.each([
+    ['8/8/4k3/8/8/4K3/8/8 w - - 0 1', false],
+    ['8/8/4k3/8/8/4K2N/8/8 w - - 0 1', false],
+    ['8/8/4k3/8/8/4KB1N/8/8 w - - 0 1', true],
+    ['8/8/4k3/8/8/4K2P/8/8 w - - 0 1', true],
+  ])('%s', (fen, enough) => expect(canMate(new Chess(fen), 'w')).toBe(enough))
 })

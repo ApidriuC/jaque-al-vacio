@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Match } from '../src/game/match'
+import { createClock } from '../src/net/clock'
+import { clockFace, spanishMove, stopwatch } from '../src/ui/format'
 
 const storage = new Map<string, string>()
 beforeEach(() => {
@@ -31,6 +33,37 @@ describe('partida de dos jugadores', () => {
     expect(match.lost('w')).toEqual(['p', 'p'])
   })
 
+  it('calcula la ventaja en puntos, también al coronar', () => {
+    expect(played('e4', 'd5', 'exd5').lead).toBe(1)
+    expect(played('e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qxg2', 'Bxg2').lead).toBe(8)
+    const match = played('a4', 'h5', 'a5', 'h4', 'a6', 'h3', 'axb7', 'hxg2')
+    match.play('b7', 'a8', 'q')
+    expect(match.lead).toBe(13)
+  })
+
+  it('las jugadas anticipadas llegan a donde la ficha podría ir si el rival despeja', () => {
+    const match = played('e4')
+    const from = (square: Parameters<Match['premoves']>[0]) => match.premoves(square).map(({ to }) => to).sort()
+    expect(from('d7')).toEqual(['c6', 'd5', 'd6', 'e6'])
+    expect(from('g8')).toEqual(['e7', 'f6', 'h6'])
+    expect(from('a8')).toHaveLength(14)
+    expect(from('e8')).toEqual(['c8', 'd7', 'd8', 'e7', 'f7', 'f8', 'g8'])
+    expect(from('e5')).toEqual([])
+  })
+
+  it('toda jugada legal se puede anticipar', () => {
+    const match = played('e4', 'c5', 'Nf3', 'd6', 'Bb5+', 'Nc6', 'O-O', 'a6', 'Bxc6+', 'bxc6', 'd4', 'cxd4', 'e5', 'f5')
+    for (const move of match.chess.moves({ verbose: true }))
+      expect(match.premoves(move.from).map(({ to }) => to)).toContain(move.to)
+  })
+
+  it('guarda los relojes de la partida local', () => {
+    expect(Match.savedClock).toBeNull()
+    const clock = createClock('3+2')
+    Match.saveClock(clock)
+    expect(Match.savedClock).toEqual(clock)
+  })
+
   it('declara ganador al dar mate y borra la partida guardada', () => {
     const match = played('f3', 'e5', 'g4')
     match.play('d8', 'h4')
@@ -57,5 +90,16 @@ describe('partida de dos jugadores', () => {
 
   it('empieza de cero si lo guardado no se puede leer', () => {
     expect(played('e4', 'Kxz9').moveCount).toBe(0)
+  })
+})
+
+describe('textos del reloj y las jugadas', () => {
+  it('muestra minutos, horas y décimas al final', () => {
+    expect([stopwatch(9.8), stopwatch(75), stopwatch(3725)]).toEqual(['0:09', '1:15', '1:02:05'])
+    expect([clockFace(180_000), clockFace(59_001), clockFace(9_840), clockFace(0)]).toEqual(['3:00', '1:00', '9,9', '0,0'])
+  })
+
+  it('escribe las jugadas con las letras en español', () => {
+    expect(['Nf3', 'Qxd5+', 'O-O', 'exd8=Q#', 'e4'].map(spanishMove)).toEqual(['Cf3', 'Dxd5+', 'O-O', 'exd8=D#', 'e4'])
   })
 })

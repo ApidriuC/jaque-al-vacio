@@ -57,6 +57,10 @@ async function start() {
   // Quien vuelve a su partida al recargar no pasa por ningún botón que encienda el sonido.
   addEventListener('pointerdown', () => audio.unlock(), { once: true })
 
+  addEventListener('contextmenu', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+  })
+
   let last = performance.now()
   const frame = (now: number) => {
     requestAnimationFrame(frame)

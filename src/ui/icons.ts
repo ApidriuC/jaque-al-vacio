@@ -13,6 +13,14 @@ const ICONS = {
   b: '<path d="M12 3.500c-2.800 2.200-4 4.400-4 6.600 0 1.700.8 2.900 2 3.600L8 17.500h8l-2-3.800c1.200-.7 2-1.900 2-3.600 0-2.200-1.200-4.400-4-6.600ZM6 20.500h12"/>',
   n: '<path d="M8 17.500c0-3.500 3-4.500 3.200-7.200L8 12.200 5.500 10 9 5.700V3.500l2.600 1.300c4.200.3 6 4.200 5.400 12.700ZM6 20.500h12"/>',
   p: '<circle cx="12" cy="7.300" r="3"/><path d="M10.200 10.500c.2 3-1 5.200-3 7h9.600c-2-1.800-3.200-4-3-7M6 20.500h12"/>',
+  clock: '<circle cx="12" cy="13" r="7.5"/><path d="M12 8.800V13l2.800 2M9.500 2.800h5M12 2.800v2.700"/>',
+  flag: '<path d="M6 21V4M6 4.500c4-2 7 2 12.500 0v9c-5.500 2-8.500-2-12.500 0"/>',
+  half: '<path d="M8.500 8 5 11.800a2.800 2.800 0 0 0 0 3.900l1 1M15.500 8l3.500 3.800a2.800 2.800 0 0 1 0 3.900L14.500 20 8 13.800l4-3.800 3.500 3"/>',
+  first: '<path d="M17 6l-6 6 6 6M7 6v12"/>',
+  prev: '<path d="M14.500 6 8.500 12l6 6"/>',
+  next: '<path d="M9.500 6l6 6-6 6"/>',
+  last: '<path d="M7 6l6 6-6 6M17 6v12"/>',
+  k: '<path d="M12 3v4M10.200 4.800h3.600M7.500 17.500 5.500 12c-.6-2.500 3.500-4.500 6.500-1.500 3-3 7.100-1 6.500 1.500l-2 5.500ZM6 20.500h12"/>',
   back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
 }
 
@@ -20,5 +28,3 @@ export type IconName = keyof typeof ICONS
 
 export const icon = (name: IconName) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`
-
-export const meters = (value: number) => `${Math.round(value).toLocaleString('es-CO')} m`

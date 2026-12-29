@@ -23,6 +23,7 @@ export class CameraRig {
   compact = false
   duel = false
   yaw = 0
+  private zoom = 1
   private width = 1
   private height = 1
   private target = new THREE.Vector3()
@@ -44,7 +45,12 @@ export class CameraRig {
   }
 
   playShot(): Shot {
-    return this.turned(this.frontShot())
+    const { position, target } = this.turned(this.frontShot())
+    return { position: position.sub(target).multiplyScalar(this.zoom).add(target), target }
+  }
+
+  zoomBy(factor: number) {
+    this.zoom = THREE.MathUtils.clamp(this.zoom * factor, 0.75, 1.7)
   }
 
   // Gira un plano alrededor del tablero hasta el lado desde el que se está jugando.
@@ -60,21 +66,26 @@ export class CameraRig {
       new THREE.Vector3(x * 4, 1.9, -3.5),
     ])
     if (this.overhead) {
-      if (this.portrait) return this.frame(boardCorners, 84, { top: 130, right: 8, bottom: 150, left: 8 })
+      if (this.portrait) return this.frame(boardCorners, 84, { top: 130, right: 8, bottom: this.duel ? 190 : 150, left: 8 })
       if (this.compact) return this.frame(boardCorners, 84, { top: 8, right: 8, bottom: 8, left: 150 })
-      return this.frame([...boardCorners, new THREE.Vector3(this.duel ? 0 : 7.4, 0, 1.7)], 82, { top: 24, right: 24, bottom: 24, left: 60 })
+      return this.frame([...boardCorners, new THREE.Vector3(this.duel ? 0 : 7.4, 0, 1.7)], 82, { top: 24, right: 24, bottom: 24, left: this.duel ? this.column() : 60 })
     }
     if (this.portrait) {
       const pitch = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(this.camera.aspect, 0.55, 0.9, 58, 42), 42, 58)
       const climber = this.duel ? [] : [new THREE.Vector3(0.4, -0.3, 7.6), new THREE.Vector3(0.4, 1.6, 6.75)]
       const points = pitch < 52 ? [...boardCorners, ...climber, new THREE.Vector3(0, 4.9, -8.7)] : [...boardCorners, ...climber]
-      return this.frame(points, pitch, { top: pitch < 52 ? 24 : 150, right: 6, bottom: 96, left: 6 })
+      return this.frame(points, pitch, { top: pitch < 52 ? 24 : 150, right: 6, bottom: this.duel ? 190 : 96, left: 6 })
     }
     if (this.compact) {
       return this.frame([...boardCorners, new THREE.Vector3(this.duel ? 4.67 : 8.1, -0.25, 1.7)], 50, { top: 6, right: 10, bottom: 8, left: Math.min(168, this.width * 0.23) })
     }
     const points = [...boardCorners, new THREE.Vector3(this.duel ? 4.67 : 8.2, -0.25, 1.7), new THREE.Vector3(0, 5.1, -8.7)]
-    return this.frame(points, 28, { top: 16, right: 24, bottom: 56, left: 36 })
+    return this.frame(points, 28, { top: 16, right: 24, bottom: 56, left: this.duel ? this.column() : 36 })
+  }
+
+  // Lo que ocupan los datos del duelo a la izquierda. En una pantalla ancha ya sobra ese espacio.
+  private column() {
+    return THREE.MathUtils.clamp(270 - (this.width - this.height * 1.5), 36, 270)
   }
 
   // Acerca y centra la cámara hasta que los puntos llenen el área libre de la pantalla.

@@ -89,7 +89,8 @@ svg {
 
 .hud,
 .mission,
-.powers {
+.powers,
+.duel-tools {
   transition: opacity 0.4s;
 }
 
@@ -167,40 +168,238 @@ svg {
   12%, 36% { transform: scale(1.09); }
 }
 
-.hud.duel :is(.altimeter, .steps, .footholds, .powers),
-.hud:not(.duel) .lost {
+.stopwatch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-family: var(--signal);
+  font-size: 21px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stopwatch svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--ember);
+}
+
+.hud.duel :is(.altimeter, .steps, .footholds, .powers, .stopwatch),
+.hud:not(.duel) :is(.players, .score, .duel-tools) {
   display: none;
 }
 
-.lost {
-  display: grid;
+.players {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  justify-items: start;
-  margin-top: 14px;
-  font-size: 20px;
+  width: 236px;
+  margin-top: 16px;
 }
 
-.lost div {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 3px 6px;
+.players.flipped {
+  flex-direction: column-reverse;
+}
+
+.player {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 48px;
+  padding: 6px 10px;
   border-radius: 6px;
   background: rgb(20 23 42 / 0.78);
+  font-family: var(--signal);
+  text-shadow: none;
 }
 
-.lost svg {
-  margin-right: -5px;
+.player strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 19px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.player strong svg {
+  width: 1.25em;
+  height: 1.25em;
   fill: #14172a;
   stroke: var(--ember);
 }
 
-.lost svg:last-child {
-  margin-right: 0;
-}
-
-.lost .w svg {
+.player[data-side='w'] strong svg {
   fill: var(--cream);
   stroke: #5b5a6e;
+}
+
+.player.playing {
+  box-shadow: inset 3px 0 var(--ember);
+}
+
+.lead {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ember);
+}
+
+.player time {
+  justify-self: end;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: rgb(251 240 220 / 0.14);
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.player time.running {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.player time.low {
+  background: rgb(142 42 28 / 0.6);
+}
+
+.player time.low.running {
+  background: var(--danger);
+  color: var(--ink);
+}
+
+.taken {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.taken svg {
+  margin-right: -9px;
+  fill: var(--cream);
+  stroke: #5b5a6e;
+}
+
+.player[data-side='w'] .taken svg {
+  fill: #14172a;
+  stroke: var(--ember);
+}
+
+.score {
+  margin-top: 10px;
+  font-family: var(--signal);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.score b {
+  font-weight: 600;
+  color: var(--cream);
+}
+
+.duel-tools {
+  position: absolute;
+  left: var(--left);
+  bottom: var(--bottom);
+  display: grid;
+  gap: 6px;
+  width: 236px;
+  font-family: var(--signal);
+  text-shadow: none;
+}
+
+.duel-tools > div,
+.history {
+  display: flex;
+  gap: 6px;
+}
+
+.duel-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgb(20 23 42 / 0.78);
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.duel-tools button:hover:enabled {
+  background: rgb(52 56 88 / 0.9);
+}
+
+.duel-tools button:disabled {
+  color: rgb(251 240 220 / 0.45);
+}
+
+.duel-tools svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.duel-tools .sure:enabled {
+  background: var(--ember);
+  color: var(--ink);
+}
+
+.duel-tools [hidden] {
+  display: none;
+}
+
+.history {
+  align-items: center;
+  gap: 0;
+  border-radius: 6px;
+  background: rgb(20 23 42 / 0.78);
+}
+
+.history button {
+  flex: none;
+  width: 42px;
+  padding: 0;
+  background: none;
+}
+
+.history output {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.history.viewing {
+  background: rgb(142 42 28 / 0.85);
+}
+
+.duel-tools .offer {
+  flex-wrap: wrap;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.duel-tools .offer p {
+  width: 100%;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.duel-tools .offer button {
+  background: var(--ink);
+  color: var(--cream);
 }
 
 .altimeter {
@@ -288,12 +487,12 @@ svg {
 }
 
 .hud.quiet,
-.hud.traveling :is(.mission, .powers) {
+.hud.traveling :is(.mission, .powers, .duel-tools) {
   opacity: 0;
   pointer-events: none;
 }
 
-.hud.quiet button {
+.hud:is(.quiet, .traveling) button {
   pointer-events: none;
 }
 
@@ -387,6 +586,11 @@ button.power:hover:enabled {
   transition: opacity 0.35s, translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.hud.duel:not([hidden]) ~ .toast {
+  left: calc(50% + 124px);
+  max-width: min(560px, calc(100vw - 330px));
+}
+
 .toast.visible {
   opacity: 1;
   translate: -50% 0;
@@ -465,6 +669,51 @@ button.power:hover:enabled {
   line-height: 1.42;
   color: var(--muted);
   text-wrap: pretty;
+}
+
+.panel p b {
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.panel .spent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spent svg {
+  color: var(--ember);
+}
+
+.panel .tally:empty {
+  display: none;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 36px;
+  width: min(100%, 640px);
+  margin-top: 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 18px;
+}
+
+.times li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgb(251 240 220 / 0.18);
+}
+
+.times b {
+  font-family: var(--signal);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ember);
 }
 
 .actions {
@@ -643,8 +892,97 @@ button.power:hover:enabled {
 
 @media (max-width: 720px) and (orientation: portrait) {
   .link-note {
-    top: calc(var(--top) + 96px);
+    top: calc(var(--top) + 132px);
     max-width: calc(100vw - 32px);
+  }
+
+  .hud.duel .mission {
+    right: var(--right);
+    max-width: none;
+  }
+
+  .hud.duel :is(.mission-name, .mission-goal) {
+    max-width: calc(100vw - 150px);
+  }
+
+  .players,
+  .players.flipped {
+    flex-direction: row;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .players.flipped {
+    flex-direction: row-reverse;
+  }
+
+  .player {
+    flex: 1 1 0;
+    align-content: start;
+    min-width: 0;
+    gap: 0 6px;
+    padding: 5px 8px;
+  }
+
+  .player strong {
+    font-size: 17px;
+  }
+
+  .player time {
+    padding: 0 6px;
+    font-size: 20px;
+  }
+
+  .taken {
+    font-size: 11px;
+  }
+
+  .taken svg {
+    margin-right: -8.5px;
+  }
+
+  .score {
+    display: none;
+  }
+
+  .duel-tools {
+    right: var(--right);
+    width: auto;
+  }
+
+  .duel-tools:has(.offer:not([hidden])) .history {
+    display: none;
+  }
+
+  .duel-tools .offer {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 0 0 0 12px;
+  }
+
+  .duel-tools .offer p {
+    flex: 1;
+    width: auto;
+    font-size: 17px;
+  }
+
+  .duel-tools .offer button {
+    flex: none;
+  }
+
+  .hud.duel:not([hidden]) ~ .toast {
+    left: 50%;
+    bottom: calc(var(--bottom) + 116px);
+    max-width: 82vw;
+  }
+
+  .times {
+    grid-template-columns: 1fr;
+    font-size: 16px;
+  }
+
+  .times li {
+    padding: 3px 0;
   }
 
   .altimeter {
@@ -704,7 +1042,7 @@ button.power:hover:enabled {
     background: linear-gradient(to top, rgb(12 14 30 / 0.88) 0%, rgb(12 14 30 / 0.45) 45%, transparent 72%);
   }
 
-  .panel.reward {
+  .panel:is(.reward, .summit) {
     background: linear-gradient(to top, rgb(12 14 30 / 0.9) 0%, rgb(12 14 30 / 0.72) 58%, transparent 84%);
   }
 
@@ -740,12 +1078,6 @@ button.power:hover:enabled {
 
   .panel.promotion li svg {
     grid-row: auto;
-  }
-
-  .lost {
-    max-width: 62vw;
-    margin-top: 10px;
-    font-size: 17px;
   }
 
   .actions,
@@ -838,6 +1170,11 @@ button.power:hover:enabled {
     font-size: 16px;
   }
 
+  .hud.duel:not([hidden]) ~ .toast {
+    left: 50%;
+    max-width: 44vw;
+  }
+
   .panel h1 {
     font-size: clamp(48px, 17vh, 72px);
   }
@@ -886,9 +1223,96 @@ button.power:hover:enabled {
     grid-column: 1 / -1;
   }
 
-  .lost {
+  .stopwatch {
+    position: fixed;
+    top: calc(var(--top) + 1px);
+    right: calc(var(--right) + 98px);
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .players {
+    gap: 4px;
+    width: min(23vw, 170px);
     margin-top: 8px;
-    font-size: 16px;
+  }
+
+  .player {
+    gap: 0 5px;
+    min-height: 34px;
+    padding: 3px 7px;
+  }
+
+  .player strong {
+    font-size: 15px;
+  }
+
+  .lead {
+    font-size: 15px;
+  }
+
+  .player time {
+    padding: 0 5px;
+    font-size: 17px;
+  }
+
+  .taken {
+    font-size: 9px;
+  }
+
+  .taken svg {
+    margin-right: -6px;
+  }
+
+  .score {
+    display: none;
+  }
+
+  .duel-tools {
+    gap: 4px;
+    width: min(23vw, 170px);
+  }
+
+  .duel-tools > div {
+    gap: 4px;
+  }
+
+  .duel-tools button {
+    min-height: 40px;
+    padding: 0 4px;
+    font-size: 15px;
+  }
+
+  .deal svg {
+    display: none;
+  }
+
+  .history button {
+    flex: 1;
+  }
+
+  .history output {
+    display: none;
+  }
+
+  .duel-tools .offer {
+    padding: 6px;
+  }
+
+  .duel-tools .offer p {
+    font-size: 15px;
+  }
+
+  .times {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 20px;
+    width: 100%;
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  .times li {
+    padding: 2px 0;
   }
 
   .panel.promotion li svg {

@@ -1,9 +1,12 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import type { PieceType } from '../scene/pieceGeometry'
 import type { Side } from '../scene/materials'
+import type { Clock } from '../net/clock'
 import { read, write } from './settings'
 
 const STORAGE_KEY = 'jaque-al-vacio:duelo'
+const CLOCK_KEY = 'jaque-al-vacio:duelo-reloj'
+const VALUE: Record<PieceType, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 
 export type Promotion = 'q' | 'r' | 'b' | 'n'
 export type Outcome = { winner: Side; reason: string } | { winner: null; reason: string }
@@ -16,6 +19,15 @@ export class Match {
   static get savedMoves() {
     const moves: unknown = read(STORAGE_KEY)
     return Array.isArray(moves) ? (moves as string[]) : []
+  }
+
+  static get savedClock(): Clock | null {
+    const clock = read(CLOCK_KEY)
+    return typeof clock?.w === 'number' && typeof clock.b === 'number' ? clock : null
+  }
+
+  static saveClock(clock: Clock | null) {
+    write(CLOCK_KEY, clock)
   }
 
   constructor(moves: string[] = [], private saves = true) {
@@ -47,6 +59,24 @@ export class Match {
     return moves.map((m) => ({ to: m.to, capture: !!m.captured }))
   }
 
+  // Hasta dónde podría ir la ficha cuando le toque: no mira qué hay en medio, porque el rival puede cambiarlo.
+  premoves(square: Square) {
+    const piece = this.chess.get(square)
+    if (!piece) return []
+    const { type, color } = piece
+    const forward = color === 'w' ? 1 : -1, file = square.charCodeAt(0), rank = Number(square[1])
+    const rights = this.chess.getCastlingRights(color)
+    return [...'abcdefgh'].flatMap((letter) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${letter}${n}` as Square)).filter((to) => {
+      const dx = to.charCodeAt(0) - file, dy = Number(to[1]) - rank
+      const wide = Math.abs(dx), tall = Math.abs(dy)
+      if (!wide && !tall) return false
+      if (type === 'p') return wide ? wide === 1 && dy === forward : dy === forward || (dy === forward * 2 && rank === (color === 'w' ? 2 : 7))
+      if (type === 'n') return wide * tall === 2
+      if (type === 'k') return Math.max(wide, tall) === 1 || (!tall && wide === 2 && rights[dx > 0 ? 'k' : 'q'])
+      return (type !== 'r' && wide === tall) || (type !== 'b' && !(wide && tall))
+    }).map((to) => ({ to, capture: false }))
+  }
+
   promotes(from: Square, to: Square) {
     return this.chess.moves({ square: from, verbose: true }).some((m) => m.to === to && m.promotion)
   }
@@ -72,6 +102,15 @@ export class Match {
       .history({ verbose: true })
       .flatMap((m) => (m.captured && m.color !== side ? [m.captured] : []))
       .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  }
+
+  // Puntos de ventaja de las blancas; negativo si van ganando las negras.
+  get lead() {
+    return this.chess.board().flat().reduce((sum, cell) => sum + (cell ? VALUE[cell.type] * (cell.color === 'w' ? 1 : -1) : 0), 0)
+  }
+
+  forget() {
+    if (this.saves) write(STORAGE_KEY, [])
   }
 
   get outcome(): Outcome | null {

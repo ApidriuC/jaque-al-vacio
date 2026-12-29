@@ -86,6 +86,8 @@ export class PieceView {
   private glow = 0
   glowTarget = 0
   grounded = true
+  moving = false
+  trip = 0
   detail: Detail
 
   constructor(readonly type: PieceType, readonly side: Side, public square: Square, detail: Detail) {
@@ -161,6 +163,42 @@ export class PieceSet {
     this.prepareBreaks()
   }
 
+  // Pasa de una posición a otra moviendo solo lo que cambia.
+  arrange(chess: Chess) {
+    const spare = [...this.views]
+    const take = (fits: (view: PieceView) => boolean) => {
+      const index = spare.findIndex(fits)
+      return index < 0 ? undefined : spare.splice(index, 1)[0]
+    }
+    const cells = chess.board().flat().filter((cell) => cell !== null)
+    const kept = cells.map((cell) => take((view) => view.square === cell.square && view.type === cell.type && view.side === cell.color))
+    this.views = cells.map((cell, i) => {
+      const view = kept[i] ?? take((other) => other.type === cell.type && other.side === cell.color)
+      if (view) {
+        view.square = cell.square
+        void this.slide(view)
+        return view
+      }
+      const added = new PieceView(cell.type, cell.color, cell.square, this.detail)
+      this.created.push(added)
+      this.group.add(added.root)
+      return added
+    })
+    for (const view of spare) {
+      this.group.remove(view.root)
+      this.created.splice(this.created.indexOf(view), 1)
+      view.dispose()
+    }
+  }
+
+  private async slide(view: PieceView) {
+    const start = view.root.position.clone(), home = squareToWorld(view.square), trip = ++view.trip
+    if (start.distanceTo(home) < 0.001) return
+    await this.fx.anim.run(0.2, (t) => {
+      if (view.trip === trip) view.root.position.lerpVectors(start, home, t)
+    }, ease.out)
+  }
+
   prepareShape(type: PieceType) {
     pieceGeometry(type, 'full')
     pieceGeometry(type, 'light')
@@ -223,6 +261,7 @@ export class PieceSet {
     const mover = this.at(from)!
     const victim = captureSquare ? this.at(captureSquare) : undefined
     mover.square = to
+    mover.moving = true
     if (victim) {
       this.views.splice(this.views.indexOf(victim), 1)
       await this.captureWith[mover.type](mover, victim, squareToWorld(to))
@@ -231,15 +270,18 @@ export class PieceSet {
       await this.travel(mover, squareToWorld(to))
     }
     mover.root.position.copy(squareToWorld(to))
+    mover.moving = false
   }
 
   async castle(kingFrom: Square, kingTo: Square, rookFrom: Square, rookTo: Square) {
     const rook = this.at(rookFrom)!
     rook.square = rookTo
+    rook.moving = true
     const king = this.move(kingFrom, kingTo, null)
     await this.fx.anim.wait(0.3)
     await Promise.all([king, this.travel(rook, squareToWorld(rookTo), 2.1)])
     rook.root.position.copy(squareToWorld(rookTo))
+    rook.moving = false
   }
 
   async captureInPassing(from: Square, to: Square, victimSquare: Square) {
@@ -324,10 +366,10 @@ export class PieceSet {
   private shockwave(at: THREE.Vector3, power: number) {
     const { dust, sparks } = this.fx
     dust.burst(at.clone().setY(0.1), 34 * power, 5.5 * power, 0.8, {
-      color: 0xd8ccbd, size: 0.4, grow: 1.5, life: 0.95, alpha: 0.34, drag: 3,
+      color: 0xd8ccbd, size: 0.4, grow: 1.5, life: 0.7, alpha: 0.34, drag: 3,
     })
     sparks.burst(at.clone().setY(0.5), 26 * power, 4 * power, 5, {
-      color: 0xffa040, size: 0.09, life: 0.75, gravity: 9, drag: 0.6,
+      color: 0xffa040, size: 0.09, life: 0.55, gravity: 9, drag: 0.6,
     })
   }
 

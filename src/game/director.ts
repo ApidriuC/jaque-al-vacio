@@ -12,10 +12,12 @@ import { Duel, DUEL_HEIGHT } from './duel'
 import { dissolveRival, toppleKing } from './finale'
 import { Hand, type Table } from './hand'
 import { ALTITUDES } from './levels'
+import { createClock } from '../net/clock'
 import { Match } from './match'
 import { Online } from './online'
 import { PuzzleSession } from './session'
 import type { SettingsStore } from './settings'
+import { listenZoom } from './zoom'
 
 const WRONG_LINES = [
   'El rey encuentra una salida. La roca no perdona.',
@@ -55,7 +57,7 @@ export class Director {
   ) {
     this.hand = new Hand(stage, ui, audio)
     this.duel = new Duel(stage, ui, audio, settings, this.hand)
-    this.online = new Online(ui, this.duel, () => void this.startOnline(), () => this.exit())
+    this.online = new Online(ui, this.duel, settings, () => void this.startOnline(), () => this.exit())
     this.duel.onAgain = () => (this.duel.remote ? this.online.askRematch() : void this.startDuel(false))
     this.duel.onExit = () => void this.exit()
     settings.values.difficulty = campaign.save.difficulty
@@ -63,7 +65,7 @@ export class Director {
       place: () => (this.phase === 'duel' ? (this.duel.remote ? 'online' : 'duel') : this.phase === 'title' || this.atSummit ? 'title' : 'climb'),
       resume: () => {
         stage.paused = false
-        if (this.phase === 'duel') void this.duel.settleView()
+        if (this.phase === 'duel') this.duel.resume()
       },
       startNew: (difficulty) => this.switchTo(() => {
         settings.set('difficulty', difficulty)
@@ -98,7 +100,19 @@ export class Director {
     ui.menu.onOpen = () => {
       this.hand.release()
       stage.paused = this.phase !== 'title' && !(this.phase === 'duel' && this.duel.remote)
+      this.duel.pause()
     }
+    ui.onLook = (ply) => this.duel.look(ply)
+    ui.onDraw = () => (this.duel.remote ? this.online.offerDraw() : this.duel.agreeDraw())
+    ui.onDecline = () => this.online.declineDraw()
+    ui.onResign = () => (this.duel.remote ? this.online.resign() : this.duel.resign())
+    listenZoom(stage.renderer.domElement, (factor) => {
+      if (this.phase === 'duel') this.duel.zoom(factor)
+      else if (this.phase === 'play') {
+        stage.rig.zoomBy(factor)
+        stage.rig.setGoal(stage.rig.playShot())
+      }
+    })
     stage.onResize = () => {
       if (this.phase === 'title') this.updateTitleShot(0, true)
       else if (this.phase === 'duel') this.duel.refreshView()
@@ -164,7 +178,9 @@ export class Director {
   private async startDuel(resume: boolean) {
     await this.leave()
     this.phase = 'duel'
-    await this.duel.start(resume ? Match.savedMoves : [], null)
+    const { time } = this.settings.values
+    this.ui.setScore(null)
+    await this.duel.start(resume ? Match.savedMoves : [], null, resume ? Match.savedClock : time ? createClock(time) : null)
   }
 
   private async startOnline() {
@@ -502,7 +518,8 @@ export class Director {
     await toppleKing(stage, this.audio, session.chess.findPiece({ type: 'k', color: 'b' })[0])
     await dissolveRival(stage, this.audio)
     this.phase = 'panel'
-    ui.showVictory(campaign.level, () => void this.afterVictory())
+    campaign.solve()
+    ui.showVictory(campaign.level, campaign.save.spent, campaign.save.seconds, () => void this.afterVictory())
   }
 
   private async afterVictory() {
@@ -591,7 +608,7 @@ export class Director {
   private async summit() {
     const { stage, ui, campaign } = this
     const { rig, climber, peak } = stage
-    const { falls, seconds } = campaign.save
+    const { falls, seconds } = campaign.save, { solved } = campaign
     campaign.restart(campaign.save.difficulty)
     this.atSummit = true
     stage.world.apply(SUMMIT, 0.4, true)
@@ -612,7 +629,7 @@ export class Director {
       : { position: new THREE.Vector3(-5.4, 1.3, 6.2), target: new THREE.Vector3(-1.7, 0.55, -1.5) })
     await stage.anim.wait(1.5)
     this.phase = 'panel'
-    ui.showSummit(falls, seconds, () => {
+    ui.showSummit(falls, seconds, solved, () => {
       this.audio.click()
       ui.hidePanels()
       this.showTitle()
@@ -654,14 +671,21 @@ export class Director {
   update(dt: number) {
     const { stage, campaign } = this
     if (!stage.paused) this.hand.update(dt)
-    if (stage.paused || this.phase === 'duel') {
-      this.audio.update(dt, 0, this.phase === 'duel' ? DUEL_HEIGHT : this.height)
+    if (this.phase === 'duel') {
+      this.duel.update()
+      this.audio.update(dt, this.duel.hurried ? 1 : 0, DUEL_HEIGHT)
+      return
+    }
+    if (stage.paused) {
+      this.audio.update(dt, 0, this.height)
       return
     }
     if (this.phase === 'title') this.updateTitleShot(dt)
     if (this.resting) stage.ascent.breathe(stage.climber, dt)
     if (this.phase === 'play') {
       campaign.save.seconds += dt
+      campaign.save.spent += dt
+      this.ui.setTime(campaign.save.spent)
       this.idle += dt
       if (this.idle > 9 && campaign.footholds === campaign.rules.footholds) stage.climber.mood = Math.sin(this.idle * 0.3) > 0 ? 'calm' : 'think'
     }

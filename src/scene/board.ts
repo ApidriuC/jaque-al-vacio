@@ -13,7 +13,7 @@ export function worldToSquare(point: THREE.Vector3): Square | null {
   return `${String.fromCharCode(97 + file)}${rank + 1}` as Square
 }
 
-type MarkKind = 'selected' | 'move' | 'capture' | 'last' | 'threat' | 'whisper' | 'hover'
+type MarkKind = 'selected' | 'move' | 'capture' | 'last' | 'threat' | 'whisper' | 'hover' | 'premove'
 
 const MARK_COLOR: Record<MarkKind, number> = {
   selected: 0xffc35c,
@@ -23,6 +23,7 @@ const MARK_COLOR: Record<MarkKind, number> = {
   threat: 0xff3b30,
   whisper: 0x7fe3ff,
   hover: 0xffb040,
+  premove: 0x5b8cff,
 }
 
 export class Board {
@@ -60,7 +61,7 @@ export class Board {
 
   mark(square: Square, kind: MarkKind) {
     const material = new THREE.MeshBasicMaterial({
-      map: this.textures[kind === 'last' || kind === 'selected' || kind === 'hover' ? 'fill' : kind === 'move' ? 'dot' : kind === 'threat' ? 'threat' : 'ring'],
+      map: this.textures[kind === 'last' || kind === 'selected' || kind === 'hover' || kind === 'premove' ? 'fill' : kind === 'move' ? 'dot' : kind === 'threat' ? 'threat' : 'ring'],
       color: MARK_COLOR[kind],
       transparent: true,
       depthWrite: false,
@@ -72,7 +73,7 @@ export class Board {
     mesh.position.copy(squareToWorld(square, 0.006 + this.marks.length * 0.0001))
     mesh.renderOrder = 5
     this.group.add(mesh)
-    this.marks.push({ mesh, kind, base: { selected: 0.62, move: 0.95, capture: 1, last: 0.3, threat: 0.6, whisper: 1, hover: 0.95 }[kind] })
+    this.marks.push({ mesh, kind, base: { selected: 0.62, move: 0.95, capture: 1, last: 0.3, threat: 0.6, whisper: 1, hover: 0.95, premove: 0.72 }[kind] })
   }
 
   setDuel(duel: boolean) {

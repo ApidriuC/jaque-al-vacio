@@ -1,8 +1,11 @@
 import { cleanCode, ROOM_PARAMETER, type ClientMessage, type Refusal, type RoomState } from '../net/protocol'
+import { stopClock, type Clock } from '../net/clock'
 import { hasRooms, RoomClient } from '../net/room'
+import { stopwatch, timeName } from '../ui/format'
 import type { Ui } from '../ui/ui'
 import type { Duel, Remote } from './duel'
 import { Match } from './match'
+import type { SettingsStore } from './settings'
 
 export interface RoomView {
   code: string
@@ -10,12 +13,12 @@ export interface RoomView {
   invited: boolean
   stalled: boolean
   status: string
+  rules: string
 }
 
 const PAGE_TITLE = document.title
 
 const isOver = ({ ending, moves }: RoomState) => !!ending || !!new Match(moves, false).outcome
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
 export class Online implements Remote {
   private room = new RoomClient()
@@ -27,8 +30,9 @@ export class Online implements Remote {
   private deadline = 0
   private sent: { game: number; message: ClientMessage } | null = null
   private reconnected = false
+  clock: Clock | null = null
 
-  constructor(private ui: Ui, private duel: Duel, private enter: () => void, private exit: () => Promise<void>) {
+  constructor(private ui: Ui, private duel: Duel, private settings: SettingsStore, private enter: () => void, private exit: () => Promise<void>) {
     this.room.onState = (state) => this.receive(state)
     this.room.onRefused = (reason) => void this.refused(reason)
     this.room.onConnection = (connected) => {
@@ -77,7 +81,8 @@ export class Online implements Remote {
     const status = stalled ? 'Las salas no responden. Puede ser tu internet, o que haya demasiada gente jugando ahora. Sigo intentando.' : !this.connected
       ? state ? 'Se perdió la conexión con la sala. Reintentando…' : 'Conectando con la sala…'
       : invited ? 'Tu rival no está conectado ahora. La partida empieza sola cuando vuelva.' : 'Esperando a tu rival. La partida empieza sola cuando entre.'
-    return { code, invited, stalled, status, link: `${location.origin}${location.pathname}?${ROOM_PARAMETER}=${code}` }
+    const rules = state && !state.started && !state.swaps ? `Llevas las ${state.side === 'w' ? 'blancas' : 'negras'}. ${timeName(state.time)}.` : state ? `${timeName(state.time)}.` : ''
+    return { code, invited, stalled, status, rules, link: `${location.origin}${location.pathname}?${ROOM_PARAMETER}=${code}` }
   }
 
   // Al abrir la página: vuelve a la partida de esta pestaña o atiende la invitación del enlace.
@@ -96,9 +101,10 @@ export class Online implements Remote {
   }
 
   create() {
+    const { seat, time } = this.settings.values
     this.code = ''
     this.invited = false
-    this.room.create()
+    this.room.create(seat === 'random' ? undefined : seat, time || undefined)
     this.ui.menu.open('room')
   }
 
@@ -110,11 +116,21 @@ export class Online implements Remote {
   }
 
   play(ply: number, san: string) {
+    if (this.clock) stopClock(this.clock)
     this.tell({ type: 'move', ply, san })
   }
 
   resign() {
     this.tell({ type: 'resign' })
+  }
+
+  // No se repiten al reconectar: una oferta vieja podría aceptar la que el rival hizo entretanto.
+  offerDraw() {
+    this.room.send({ type: 'draw' })
+  }
+
+  declineDraw() {
+    this.room.send({ type: 'decline' })
   }
 
   askRematch() {
@@ -137,6 +153,7 @@ export class Online implements Remote {
 
   private reset() {
     this.state = null
+    this.clock = null
     this.sent = null
     this.game = -1
     this.returning = false
@@ -149,7 +166,9 @@ export class Online implements Remote {
 
   private receive(state: RoomState) {
     const { returning } = this
+    const refused = this.state?.offer === 'mine' && state.offer !== 'mine' && state.game === this.game && !isOver(state)
     this.state = state
+    this.clock = state.clock && { w: state.clock.w, b: state.clock.b, step: 0, turn: state.clock.turn, from: Date.now() + state.clock.delay }
     this.code = state.code
     this.returning = false
     this.deadline = state.rival.returnsIn === null ? 0 : Date.now() + state.rival.returnsIn * 1000
@@ -162,6 +181,7 @@ export class Online implements Remote {
     // Lo último que dije pudo perderse con la conexión; si ya había llegado, la sala lo ignora.
     if (this.reconnected && this.sent?.game === state.game) this.room.send(this.sent.message)
     this.reconnected = false
+    if (refused) this.ui.toast('Tu rival prefiere seguir jugando.')
     if (state.game === this.game) return this.duel.follow()
     this.game = state.game
     this.enter()
@@ -185,6 +205,10 @@ export class Online implements Remote {
 
   private refresh() {
     this.ui.menu.refreshRoom()
+    if (this.active) {
+      this.ui.setDeal(this.state!.offer, this.connected && this.running)
+      this.ui.setScore(this.state!.score)
+    }
     this.showNote()
     this.showTurn()
     if (this.duel.over) this.showRematch()
@@ -195,7 +219,7 @@ export class Online implements Remote {
     if (!state?.started) return this.ui.setNote('')
     if (!this.connected) return this.ui.setNote('Sin conexión. Reintentando…')
     const left = Math.max(0, Math.round((deadline - Date.now()) / 1000))
-    this.ui.setNote(deadline && !isOver(state) ? `Tu rival se desconectó. Si no vuelve en ${clock(left)}, ganas.` : '')
+    this.ui.setNote(deadline && !isOver(state) ? `Tu rival se desconectó. Si no vuelve en ${stopwatch(left)}, ganas.` : '')
   }
 
   private showTurn() {
@@ -204,10 +228,11 @@ export class Online implements Remote {
   }
 
   private showRematch() {
-    const { rival, wantsRematch, ending } = this.state!
+    const { rival, wantsRematch, ending, swaps, score } = this.state!
+    this.ui.setScore(score)
     if (rival.gone) this.ui.setRematch(null, ending?.cause === 'abandon' ? '' : 'Tu rival se fue.')
     else if (wantsRematch) this.ui.setRematch('Esperando a tu rival…', '', false)
-    else if (rival.wantsRematch) this.ui.setRematch('Aceptar la revancha', 'Tu rival quiere la revancha, con los bandos cambiados.')
+    else if (rival.wantsRematch) this.ui.setRematch('Aceptar la revancha', `Tu rival quiere la revancha${swaps ? ', con los bandos cambiados' : ''}.`)
     else this.ui.setRematch('Pedir la revancha', '')
   }
 }

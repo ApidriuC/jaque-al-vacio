@@ -23,9 +23,10 @@ Corren en Cloudflare, en su plan gratis. Cada sala es un Durable Object: los dos
 2. `npm run rooms:deploy` publica las salas y muestra su dirección, parecida a `https://jaque-al-vacio-salas.tu-cuenta.workers.dev`.
 3. Guarda esa dirección en la variable `SALAS_URL` del repositorio (Settings → Secrets and variables → Actions → Variables) y vuelve a correr la publicación del juego.
 
-Después, solo hay que repetir el paso 2 cuando cambie algo de `worker`, `server/room.ts` o `src/net/protocol.ts`.
+Después, solo hay que repetir el paso 2 cuando cambie algo de `worker`, `server/room.ts`, `src/net/protocol.ts` o `src/net/clock.ts`. Las salas se publican antes que el juego.
 
 - Quien pierde la conexión tiene dos minutos para volver. Una sala sin nadie conectado se borra a los 15 minutos.
+- El reloj de los duelos lo lleva la sala. No corre en la primera jugada de cada uno, ni mientras se ve la animación de la jugada anterior.
 - El plan gratis permite 100.000 solicitudes al día. Si se acaban, las salas dejan de abrir hasta las 00:00 UTC, sin cobros.
 - Cada red puede abrir 20 conexiones por minuto. Si se pasa, queda bloqueada un minuto y sus conexiones no llegan a las salas. El tope está en `worker/portero.ts`.
 - Una sala tiene como máximo cuatro conexiones sin puesto. A quien no puede entrar se le cierra la conexión.

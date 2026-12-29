@@ -233,6 +233,11 @@
   font-weight: 600;
 }
 
+.segments.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .segments input {
   position: absolute;
   opacity: 0;
@@ -403,6 +408,10 @@
 
   .menu {
     background: rgb(12 14 30 / 0.94);
+  }
+
+  .segments.grid label {
+    font-size: 17px;
   }
 
   .field {

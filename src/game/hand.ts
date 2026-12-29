@@ -13,12 +13,16 @@ export interface Table {
   marksMoves(): boolean
   targets(square: Square): { to: Square; capture: boolean }[]
   play(view: PieceView, to: Square): void
+  cancel?(): void
 }
+
+const TAP_REACH = 14
 
 export class Hand {
   table: Table | null = null
   private selected: PieceView | null = null
   private drag: { view: PieceView; moved: boolean; x: number; y: number; target: THREE.Vector3 } | null = null
+  private tap: { view: PieceView; to: Square; x: number; y: number } | null = null
   private raycaster = new THREE.Raycaster()
   private boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 
@@ -66,7 +70,13 @@ export class Hand {
 
   private onPointerDown(event: PointerEvent) {
     const table = this.active
-    if (!table || event.button !== 0 || !event.isPrimary) return
+    this.tap = null
+    if (!table) return
+    if (event.button !== 0 || !event.isPrimary) {
+      this.release()
+      if (event.button === 2) table.cancel?.()
+      return
+    }
     this.setPointer(event)
     const side = table.side()
     const picked = this.pick()
@@ -74,20 +84,23 @@ export class Hand {
 
     if (this.selected) {
       const targets = table.targets(this.selected.square).map((t) => t.to)
-      const chosen =
+      const switching = view?.side === side && targets.includes(view.square)
+      const chosen = switching ? undefined :
         [view?.square, picked.square].find((s) => s && targets.includes(s)) ??
         (view?.side === side ? undefined : this.nearest(event, targets, 0))
       if (chosen && view !== this.selected) {
-        table.play(this.selected, chosen)
+        // Con el dedo se espera a que lo levante: podría ser el primero de un pellizco.
+        if (event.pointerType === 'touch') this.tap = { view: this.selected, to: chosen, x: event.clientX, y: event.clientY }
+        else table.play(this.selected, chosen)
         return
       }
     }
     if (view?.side !== side) {
-      const mine = this.stage.pieces.all.filter((p) => p.side === side).map((p) => p.square)
+      const mine = this.stage.pieces.all.filter((p) => p.side === side && !p.moving).map((p) => p.square)
       const close = this.nearest(event, mine, 0.45)
       if (close) view = this.stage.pieces.at(close)!
     }
-    if (view?.side === side) {
+    if (view?.side === side && !view.moving) {
       if (view !== this.selected) this.select(table, view)
       if (this.selected) {
         this.drag = { view, moved: false, x: event.clientX, y: event.clientY, target: view.root.position.clone() }
@@ -95,6 +108,7 @@ export class Hand {
       return
     }
     this.deselect()
+    table.cancel?.()
   }
 
   private onPointerMove(event: PointerEvent) {
@@ -121,8 +135,12 @@ export class Hand {
   }
 
   private onPointerUp(event: PointerEvent) {
-    const { drag, active: table } = this
-    this.drag = null
+    const { drag, tap, active: table } = this
+    this.drag = this.tap = null
+    if (tap && table && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < TAP_REACH) {
+      if (table.targets(tap.view.square).some((target) => target.to === tap.to)) table.play(tap.view, tap.to)
+      return
+    }
     if (!drag?.moved || !table) return
     this.setCursor('')
     this.setPointer(event)
@@ -154,15 +172,33 @@ export class Hand {
     this.selected = view
     view.glowTarget = 1
     this.audio.lift(view.type)
-    this.stage.board.mark(view.square, 'selected')
+    this.markTargets(table, view)
+  }
+
+  private markTargets(table: Table, view: PieceView) {
+    const { board } = this.stage
+    board.mark(view.square, 'selected')
     if (!table.marksMoves()) return
-    for (const { to, capture } of targets) this.stage.board.mark(to, capture ? 'capture' : 'move')
+    for (const { to, capture } of table.targets(view.square)) board.mark(to, capture ? 'capture' : 'move')
+  }
+
+  // Con la ficha ya en la mano le llegó el turno: cambian las casillas a las que puede ir.
+  refresh() {
+    const { selected, active: table } = this
+    if (!selected || !table) return
+    if (!table.targets(selected.square).length) return this.release()
+    this.stage.board.clear('selected', 'move', 'capture')
+    this.markTargets(table, selected)
+  }
+
+  drop(square: Square) {
+    if (this.selected?.square === square) this.release()
   }
 
   deselect() {
     if (this.selected) this.selected.glowTarget = 0
     this.selected = null
-    this.drag = null
+    this.drag = this.tap = null
     this.stage.board.clear('selected', 'move', 'capture')
   }
 
