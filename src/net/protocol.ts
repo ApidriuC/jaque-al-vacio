@@ -3,6 +3,9 @@ import type { Color } from 'chess.js'
 export type Side = Color
 
 export const ROOMS_PATH = '/salas'
+export const ROOM_PARAMETER = 'sala'
+export const PING = 'ping'
+export const PONG = 'pong'
 export const CODE_LENGTH = 5
 // Sin letras ni números que se confundan al dictarlos.
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'

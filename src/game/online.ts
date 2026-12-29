@@ -1,4 +1,4 @@
-import { cleanCode, type ClientMessage, type Refusal, type RoomState } from '../net/protocol'
+import { cleanCode, ROOM_PARAMETER, type ClientMessage, type Refusal, type RoomState } from '../net/protocol'
 import { hasRooms, RoomClient } from '../net/room'
 import type { Ui } from '../ui/ui'
 import type { Duel, Remote } from './duel'
@@ -12,7 +12,6 @@ export interface RoomView {
 }
 
 const PAGE_TITLE = document.title
-const PARAMETER = 'sala'
 
 const isOver = ({ ending, moves }: RoomState) => !!ending || !!new Match(moves, false).outcome
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -75,13 +74,13 @@ export class Online implements Remote {
     const status = !this.connected
       ? state ? 'Se perdió la conexión con la sala. Reintentando…' : 'Conectando con la sala…'
       : invited ? 'Tu rival no está conectado ahora. La partida empieza sola cuando vuelva.' : 'Esperando a tu rival. La partida empieza sola cuando entre.'
-    return { code, invited, status, link: `${location.origin}${location.pathname}?${PARAMETER}=${code}` }
+    return { code, invited, status, link: `${location.origin}${location.pathname}?${ROOM_PARAMETER}=${code}` }
   }
 
   // Al abrir la página: vuelve a la partida de esta pestaña o atiende la invitación del enlace.
   arrive() {
     if (!hasRooms) return
-    const invitation = cleanCode(new URLSearchParams(location.search).get(PARAMETER) ?? '')
+    const invitation = cleanCode(new URLSearchParams(location.search).get(ROOM_PARAMETER) ?? '')
     const { tabSeat } = this.room
     if (tabSeat && (!invitation || invitation === tabSeat)) {
       this.returning = true
@@ -151,7 +150,7 @@ export class Online implements Remote {
     this.code = state.code
     this.returning = false
     this.deadline = state.rival.returnsIn === null ? 0 : Date.now() + state.rival.returnsIn * 1000
-    history.replaceState(null, '', `?${PARAMETER}=${state.code}`)
+    history.replaceState(null, '', `?${ROOM_PARAMETER}=${state.code}`)
 
     if (returning && isOver(state)) return this.close()
     if (returning && !state.started) this.ui.menu.open('room')

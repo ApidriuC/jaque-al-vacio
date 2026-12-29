@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EMPTY_MS, GRACE_MS, Hub } from '../server/hub'
+import { Hub } from '../server/hub'
+import { EMPTY_MS, GRACE_MS } from '../server/room'
+import { CHECK_MS, SILENCE_MS } from '../worker/sala'
+import { Cloud, stubCloud } from './cloud'
 import type { ClientMessage, RoomState, ServerMessage } from '../src/net/protocol'
 
-let hub: Hub
-beforeEach(() => {
-  vi.useFakeTimers()
-  hub = new Hub()
+let hub: Hub | Cloud
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
-afterEach(() => vi.useRealTimers())
 
 function visitor(first?: ClientMessage) {
   const inbox: ServerMessage[] = []
@@ -38,7 +41,18 @@ function duel() {
 const play = (players: ReturnType<typeof duel>, ...moves: string[]) =>
   moves.forEach((san, ply) => (ply % 2 ? players.black : players.white).say({ type: 'move', ply, san }))
 
-describe('salas en línea', () => {
+const hosts = [
+  ['en Node', () => new Hub()],
+  ['en Cloudflare', () => new Cloud(false)],
+  ['en Cloudflare, dormidas entre mensajes', () => new Cloud(true)],
+] as const
+
+describe.each(hosts)('salas %s', (_, host) => {
+  beforeEach(() => {
+    stubCloud()
+    hub = host()
+  })
+
   it('empieza cuando están los dos, con bandos opuestos', () => {
     const host = visitor({ type: 'create' })
     expect(host.state).toMatchObject({ started: false, rival: { here: false } })
@@ -166,5 +180,40 @@ describe('salas en línea', () => {
     const host = visitor({ type: 'create' })
     for (const text of ['', 'null', '[]', '{"type":"move"}', '{"type":"move","ply":"0","san":{}}', '{"type":"otro"}']) host.raw(text)
     expect(host.inbox).toHaveLength(1)
+  })
+})
+
+describe('conexiones que Cloudflare pierde sin avisar', () => {
+  let cloud: Cloud
+  beforeEach(() => {
+    stubCloud()
+    hub = cloud = new Cloud(true)
+  })
+
+  it('da por ausente a quien deja de responder, sin tocar a los demás', () => {
+    const inbox: ServerMessage[] = []
+    const host = cloud.connect((message) => inbox.push(message))
+    host.receive('{"type":"create"}')
+    const guest = visitor({ type: 'join', code: (inbox[0] as RoomState).code })
+    vi.advanceTimersByTime(SILENCE_MS * 3)
+    expect(guest.state.rival.here).toBe(true)
+    host.silence()
+    vi.advanceTimersByTime(CHECK_MS)
+    expect(guest.state).toMatchObject({ ending: null, rival: { here: false, returnsIn: GRACE_MS / 1000 } })
+    vi.advanceTimersByTime(GRACE_MS)
+    expect(guest.state.ending).toEqual({ winner: guest.state.side, cause: 'abandon' })
+  })
+
+  it('conserva la partida si el servicio se reinicia, y la borra si nadie vuelve', () => {
+    const game = duel()
+    play(game, 'e4', 'e5')
+    const { code, token } = game.host.state
+    const [table] = cloud.tables.values()
+    table.restart()
+    const back = visitor({ type: 'resume', code, token })
+    expect(back.state).toMatchObject({ moves: ['e4', 'e5'], ending: null, rival: { here: false } })
+    table.restart()
+    vi.advanceTimersByTime(CHECK_MS + EMPTY_MS)
+    expect(cloud.size).toBe(0)
   })
 })

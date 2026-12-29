@@ -1,6 +1,6 @@
 # Desarrollo
 
-Necesita Node 22.18 o más nuevo.
+Necesita Node 22.19 o más nuevo.
 
 | Comando | Qué hace |
 | --- | --- |
@@ -9,15 +9,27 @@ Necesita Node 22.18 o más nuevo.
 | `npm test` | Comprueba los acertijos, el duelo, las salas y las partidas guardadas |
 | `npm run build` | Revisa los tipos y compila en `dist` |
 | `npm start` | Entrega el juego compilado y las salas en un solo puerto: el de la variable `PORT` o el 8080 |
+| `npm run rooms:deploy` | Publica las salas en Cloudflare |
 
-## Publicación
+## Publicación del juego
 
-Cada cambio en `main` prueba, compila y publica el juego en GitHub Pages. Pages solo entrega archivos, así que esa versión no tiene salas en línea.
+Cada cambio en `main` prueba, compila y publica el juego en GitHub Pages. Pages solo entrega archivos, así que las salas en línea van aparte.
 
-Para activarlas, publica el servidor (`npm start`) en un alojamiento con Node que permita WebSockets y guarda su dirección, por ejemplo `https://mi-servidor.com`, en la variable `SALAS_URL` del repositorio (Settings → Secrets and variables → Actions → Variables). La siguiente publicación ya se conecta a él.
+## Salas en línea
 
-- Debe correr una sola copia del servidor: las salas viven en su memoria. Si se reinicia, las partidas en curso se pierden.
+Corren en Cloudflare, en su plan gratis. Cada sala es un Durable Object: los dos jugadores llegan siempre al mismo, y la partida queda guardada aunque el servicio se reinicie.
+
+1. `npx wrangler login` abre el navegador para entrar a la cuenta de Cloudflare. Solo hace falta la primera vez.
+2. `npm run rooms:deploy` publica las salas y muestra su dirección, parecida a `https://jaque-al-vacio-salas.tu-cuenta.workers.dev`.
+3. Guarda esa dirección en la variable `SALAS_URL` del repositorio (Settings → Secrets and variables → Actions → Variables) y vuelve a correr la publicación del juego.
+
+Después, solo hay que repetir el paso 2 cuando cambie algo de `worker`, `server/room.ts` o `src/net/protocol.ts`.
+
 - Quien pierde la conexión tiene dos minutos para volver. Una sala sin nadie conectado se borra a los 15 minutos.
+- El plan gratis permite 100.000 solicitudes al día. Si se acaban, las salas dejan de abrir hasta las 00:00 UTC, sin cobros.
+- `npm run rooms:dev` simula Cloudflare en el computador. En Windows no arranca si la ruta del proyecto es muy larga.
+
+`npm run dev` y `npm start` traen sus propias salas en Node, con las mismas reglas (`server/room.ts`). Sirven para jugar en la red de la casa o para alojar todo en un solo servidor; en ese caso debe correr una sola copia, porque guarda las salas en su memoria.
 
 ## Agregar un acertijo
 

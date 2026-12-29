@@ -23,7 +23,7 @@
 | 🧗 **Una escalada de verdad** | Entre nivel y nivel, tu escalador busca agarres y sube la pared, mano a mano y pie a pie. |
 | 🎒 **Morrales abandonados** | A mitad de camino encuentras uno y solo te cabe una cosa: una **Cuerda** que te salva de una caída, un **Ojo de halcón** que muestra lo que ataca el rival o un **Susurro** que te da una pista. |
 | 👑 **Un jefe en la cumbre** | Rematas como Morphy en la Ópera de París o como Anderssen en la Inmortal y la Siempreviva. |
-| 💀 **Duelo de entes** | Ajedrez completo para dos en el mismo dispositivo. El que gana remata al otro con una guadaña. |
+| 💀 **Duelo de entes** | Ajedrez completo contra otra persona, por internet o en el mismo dispositivo. El que gana remata al otro con una guadaña. |
 | 🚩 **Tu bandera en la cima** | Si llegas a los 4.810 metros, la clavas y se queda ondeando. |
 
 <p align="center">
@@ -55,7 +55,7 @@ En el computador, `V` cambia a la vista desde arriba, `M` silencia y `Esc` abre 
 
 **¿Se guarda mi partida?** Sí, sola, en el navegador donde juegas. También hay tres espacios para guardar y cargar cuando quieras.
 
-**¿Puedo jugar contra otra persona por internet?** Pronto. Las salas con enlace para invitar ya están hechas y falta encender su servidor. Mientras tanto, el duelo se juega de a dos en el mismo dispositivo.
+**¿Puedo jugar contra otra persona por internet?** Sí. En «Dos jugadores», crea una sala y mándale el enlace a tu rival: la partida empieza sola cuando entre. Si a alguien se le cae la conexión, tiene dos minutos para volver.
 
 **¿Me va a correr bien?** El juego mide su propia velocidad y baja la resolución solo si tu equipo lo necesita. Si quieres cuidar la batería, en Opciones está el modo Ahorro.
 
@@ -88,7 +88,7 @@ flowchart LR
 | Escena | `src/scene` | Las piezas, la montaña, el escalador, los entes, la nieve y la cámara. |
 | Sonido | `src/audio` | Todo lo que se oye, sintetizado en el momento. |
 | Interfaz | `src/ui` | La carga, los menús, los paneles y hasta el cursor. |
-| Salas | `src/net`, `server` | El duelo en línea: el servidor lleva la partida y no deja pasar una jugada ilegal. |
+| Salas | `src/net`, `server`, `worker` | El duelo en línea: el servidor lleva la partida y no deja pasar una jugada ilegal. |
 | Pruebas | `tests` | Un solucionador recorre cada acertijo. |
 
 **El camino de una jugada**
