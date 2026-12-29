@@ -176,9 +176,9 @@ export class Debris {
       }
       p.addScaledVector(velocity, dt)
       const overBoard = Math.abs(p.x) < 4.7 && Math.abs(p.z) < 4.7
-      if (overBoard && p.y < body.radius && p.y > -0.7) {
+      if (overBoard && velocity.y < 0 && p.y < body.radius && p.y > -0.7) {
         p.y = body.radius
-        velocity.y = Math.abs(velocity.y) * 0.32
+        velocity.y *= -0.32
         velocity.x *= 0.72
         velocity.z *= 0.72
         body.spin *= 0.6

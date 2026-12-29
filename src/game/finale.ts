@@ -3,6 +3,7 @@ import type { Square } from 'chess.js'
 import { ease } from '../anim/animator'
 import type { AudioEngine } from '../audio/engine'
 import type { Rival } from '../scene/rival'
+import type { CameraRig, Shot } from '../scene/rig'
 import { Scythe } from '../scene/scythe'
 import { EXPOSURE, type Stage } from '../scene/stage'
 
@@ -33,12 +34,7 @@ export async function dissolveRival({ rig, anim, rival }: Stage, audio: AudioEng
   await anim.wait(0.7)
 }
 
-export async function execute(stage: Stage, audio: AudioEngine, winner: Rival, loser: Rival) {
-  const { rig, anim, pieces, renderer, scythe, fx } = stage
-  const { portrait } = rig
-  const facing = Math.sign(winner.home.z)
-  // Coordenadas vistas por el ganador: su puesto queda en +z y el del vencido en -z, sea cual sea su bando.
-  const at = (x: number, y: number, z: number) => new THREE.Vector3(x * facing, y, z * facing)
+function directing({ rig, anim, renderer }: Stage) {
   const cut = (from: THREE.Vector3, to: THREE.Vector3) => rig.setGoal({ position: from, target: to }, true)
   const drift = (from: THREE.Vector3, to: THREE.Vector3, stiffness: number) => {
     rig.stiffness = stiffness
@@ -48,27 +44,48 @@ export async function execute(stage: Stage, audio: AudioEngine, winner: Rival, l
     const from = renderer.toneMappingExposure
     return anim.run(seconds, (t) => (renderer.toneMappingExposure = from + (value - from) * t))
   }
+  return { cut, drift, expose }
+}
 
-  // Invoca la guadaña mientras el cielo se apaga.
-  winner.gone = 0
-  loser.gone = 0
-  scythe.summon(winner.group, winner.tint)
-  winner.flare(1.6)
-  audio.summon(1.7)
-  void expose(0.42, 1.2)
-  if (portrait) {
+// Coordenadas vistas por un ente: su puesto queda en +z y el del otro en -z, sea cual sea su bando.
+function seenBy(rival: Rival) {
+  const facing = Math.sign(rival.home.z)
+  return (x: number, y: number, z: number) => new THREE.Vector3(x * facing, y, z * facing)
+}
+
+async function summonScythe(stage: Stage, rival: Rival, seconds: number) {
+  const { rig, anim, scythes, fx } = stage
+  const { cut, drift } = directing(stage)
+  const at = seenBy(rival), scythe = scythes[rival.side]
+  scythe.summon(rival.group, rival.tint)
+  rival.flare(1.6)
+  if (rig.portrait) {
     cut(at(1.6, 2.4, -2.5), at(0.5, 2.7, 8.7))
     drift(at(1, 1.9, -0.6), at(0.5, 3.1, 8.7), 0.9)
   } else {
     cut(at(3.4, 2.4, -0.6), at(0.9, 2.4, 8.7))
     drift(at(2.2, 2.1, 0.9), at(0.9, 2.9, 8.7), 0.9)
   }
-  await anim.run(1.5, (t) => {
+  await anim.run(seconds, (t) => {
     scythe.grow(t)
-    winner.group.position.y = winner.home.y + 0.7 * t
+    rival.group.position.y = rival.home.y + 0.7 * t
     const tip = scythe.group.localToWorld(new THREE.Vector3(0, 0.4 + t * 3.2, 0))
-    fx.sparks.emit(tip, new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.9, (Math.random() - 0.5) * 1.4), { color: winner.tint, size: 0.16, life: 0.6, drag: 1 })
+    fx.sparks.emit(tip, new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.9, (Math.random() - 0.5) * 1.4), { color: rival.tint, size: 0.16, life: 0.6, drag: 1 })
   })
+}
+
+export async function execute(stage: Stage, audio: AudioEngine, winner: Rival, loser: Rival) {
+  const { rig, anim, pieces, renderer, scythes, fx } = stage
+  const { portrait } = rig
+  const { cut, drift, expose } = directing(stage)
+  const facing = Math.sign(winner.home.z), at = seenBy(winner), scythe = scythes[winner.side]
+
+  // Invoca la guadaña mientras el cielo se apaga.
+  winner.gone = 0
+  loser.gone = 0
+  audio.summon(1.7)
+  void expose(0.42, 1.2)
+  await summonScythe(stage, winner, 1.5)
   await anim.wait(0.25)
 
   // Cruza el tablero hecho sombra y barre las fichas que quedaban del vencido.
@@ -148,4 +165,114 @@ export async function execute(stage: Stage, audio: AudioEngine, winner: Rival, l
   void anim.run(1.4, (t) => scythe.grow(1 - t))
   await anim.run(1.9, (t) => winner.group.position.lerpVectors(from, winner.home, t))
   scythe.hide()
+}
+
+export function truceShot({ portrait }: CameraRig): Shot {
+  return portrait
+    ? { position: new THREE.Vector3(6.6, 13, 24.5), target: new THREE.Vector3(0, -1.6, 0) }
+    : { position: new THREE.Vector3(14, 3.4, 0.5), target: new THREE.Vector3(0, 1.9, 0) }
+}
+
+// Los dos embisten a la vez, las guadañas se traban y ninguno logra pasar.
+export async function standOff(stage: Stage, audio: AudioEngine) {
+  const { rig, anim, pieces, renderer, scythes, rivals, fx } = stage
+  const { portrait } = rig
+  const { cut, drift, expose } = directing(stage)
+  const both = [rivals.b, rivals.w]
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+  const spray = (at: THREE.Vector3, count: number, speed: number) => {
+    for (const { tint } of both) fx.sparks.burst(at, count, speed, speed * 0.7, { color: tint, size: 0.15, life: 0.6, gravity: 6, drag: 0.8 })
+  }
+
+  for (const rival of both) rival.gone = 0
+  void expose(0.42, 1.2)
+  for (const rival of both) {
+    audio.summon(0.85)
+    await summonScythe(stage, rival, 0.85)
+  }
+  await anim.wait(0.1)
+
+  if (portrait) cut(v(7.4, 14, 26), v(0, 1.4, 0))
+  else cut(v(16.5, 4.6, 1), v(0, 2.4, 0))
+  audio.dash()
+  const from = both.map((rival) => rival.group.position.clone())
+  const coiled = both.map((rival) => seenBy(rival)(0, 1.5, 9.8))
+  const locked = both.map((rival) => seenBy(rival)(0, 1.8, 4.9))
+  await anim.run(0.36, (t) => both.forEach((rival, i) => {
+    scythes[rival.side].raise(t)
+    rival.lean = -0.2 * t
+    rival.group.position.lerpVectors(from[i], coiled[i], t)
+  }), ease.out)
+  await anim.run(0.4, (t) => both.forEach((rival, i) => {
+    rival.group.position.lerpVectors(coiled[i], locked[i], t)
+    rival.lean = 0.5 * t - 0.2
+    rival.gone = 0.4 * Math.sin(t * Math.PI)
+  }), ease.in)
+
+  const crossing = () => scythes.w.hook().add(scythes.b.hook()).multiplyScalar(0.5)
+  const focus = v(0, portrait ? 3.4 : 3.9, 0)
+  if (portrait) cut(v(17.5, 11.5, 14.5), focus)
+  else cut(v(11, 6.6, 3.8), focus)
+  drift(portrait ? v(15.4, 9.6, 14) : v(9.8, 5.2, -3), focus, 0.8)
+  anim.timeScale = 0.4
+  await anim.run(0.16, (t) => both.forEach(({ side }) => scythes[side].swing(Scythe.bind * t)), ease.in)
+  audio.clash()
+  rig.shake(0.9)
+  renderer.toneMappingExposure = 1.2
+  void expose(0.5, 0.05)
+  spray(crossing(), 45, 6)
+  anim.timeScale = 0.14
+  await anim.run(0.08, (t) => both.forEach(({ side }) => scythes[side].fadeTrail(t)), ease.linear)
+  anim.timeScale = 1
+
+  // El forcejeo: primero gana terreno uno, después el otro.
+  for (const rival of both) rival.flare(1.4)
+  audio.strain(1.7)
+  await anim.run(1.7, (t) => {
+    const push = Math.sin(t * Math.PI * 3) * 0.75 * Math.sin(t * Math.PI), tremble = 0.02 + 0.05 * t
+    both.forEach((rival, i) => {
+      rival.group.position.copy(locked[i]).add(v((Math.random() - 0.5) * tremble, (Math.random() - 0.5) * tremble, push))
+      rival.lean = 0.3 - push * Math.sign(rival.home.z) * 0.06
+      scythes[rival.side].press(Scythe.bind + (Math.random() - 0.5) * tremble * 0.3)
+    })
+    spray(crossing(), Math.random() < 0.25 + 0.5 * t ? 2 : 1, 3 + 4 * t)
+    rig.shake(0.03 + 0.03 * t)
+  }, ease.linear)
+
+  // Estalla: el tablero queda limpio y solo resisten los reyes.
+  const contact = crossing()
+  audio.burst()
+  rig.shake(1)
+  renderer.toneMappingExposure = 1.9
+  void expose(EXPOSURE, 1.5)
+  if (portrait) cut(v(7, 14, 25), v(0, 0.6, 0))
+  else cut(v(15, 6.2, 4.6), v(0, 1.7, 0))
+  drift(portrait ? v(6.6, 13.4, 26) : v(16, 6, 3.6), v(0, 1.4, 0), 1.2)
+  spray(contact, 70, 9)
+  fx.dust.burst(v(0, 0.3, 0), 70, 13, 1, { color: 0xd8ccbd, size: 0.7, grow: 2.4, life: 1, alpha: 0.42, drag: 2 })
+  for (const view of pieces.all.filter(({ type }) => type !== 'k')) {
+    const { x, z } = view.root.position
+    const away = v(x, 0, z).normalize().multiplyScalar(5 + Math.random() * 5)
+    pieces.sweepOff(view, away.setY(4 + Math.random() * 5))
+  }
+  const thrown = both.map((rival) => rival.group.position.clone())
+  await anim.run(1.1, (t) => both.forEach((rival, i) => {
+    rival.group.position.lerpVectors(thrown[i], rival.home, t)
+    rival.lean = 0.3 * (1 - t) - 0.5 * Math.sin(t * Math.PI)
+    scythes[rival.side].grow(1 - t * 1.4)
+  }), ease.out)
+  for (const { side } of both) scythes[side].hide()
+
+  drift(portrait ? v(4.6, 5.2, 6.4) : v(6.4, 2.1, 1.5), v(0.4, 0.9, 0), 2.2)
+  await anim.wait(0.25)
+  await pieces.parley()
+  audio.truce()
+  await anim.wait(0.35)
+
+  const { position, target } = truceShot(rig)
+  drift(position, target, 1.5)
+  await anim.wait(0.45)
+  await anim.run(0.8, (t) => both.forEach((rival) => (rival.lean = 0.3 * t)))
+  await anim.wait(0.35)
+  await anim.run(0.9, (t) => both.forEach((rival) => (rival.lean = 0.3 * (1 - t))))
 }

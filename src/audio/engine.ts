@@ -417,6 +417,46 @@ export class AudioEngine {
     this.tone({ from: 98, to: 49, at, peak: 0.2, decay: 2, attack: 0.1, wet: 0.7 })
   }
 
+  clash() {
+    if (!this.ready) return
+    const at = this.ctx.currentTime
+    this.thud(at, 0.9, 160, 36, 0.5)
+    this.hiss({ at, peak: 0.9, decay: 0.09, from: 5400, to: 2600, q: 0.6, wet: 0.6 })
+    for (const f of [932, 1397, 2217, 3136, 4699]) this.tone({ from: f, to: f * 0.988, at, peak: 0.11, decay: 1.9, wet: 1 })
+  }
+
+  // Dos filos que se raspan cada vez más fuerte sobre un grave que sube.
+  strain(seconds: number) {
+    if (!this.ready) return
+    const at = this.ctx.currentTime, scrapes = Math.floor(seconds * 24)
+    for (let i = 0; i < scrapes; i++) {
+      const t = i / scrapes
+      this.hiss({ at: at + (t + Math.random() / scrapes) * seconds, peak: 0.12 + 0.3 * t, decay: 0.05, from: 2100 + Math.random() * 2600, q: 8, wet: 0.5 })
+    }
+    this.tone({ from: 55, to: 116, at, peak: 0.26, decay: 0.12, attack: seconds, glide: seconds, type: 'triangle', wet: 0.5 })
+    this.hiss({ at, peak: 0.16, decay: 0.12, attack: seconds, from: 420, to: 3800, q: 1.6, wet: 0.7 })
+  }
+
+  burst() {
+    if (!this.ready) return
+    const at = this.ctx.currentTime
+    this.thud(at, 1, 150, 22, 1.5)
+    this.hiss({ at, peak: 0.85, decay: 1.2, from: 5200, to: 110, type: 'lowpass', q: 0.4, wet: 0.8 })
+    this.rubble(at + 0.03, 0.9, 1.3, 44, 480, 5600)
+    for (const f of [1397, 2217, 3729]) this.tone({ from: f, to: f * 0.6, at, peak: 0.07, decay: 1.4, wet: 1 })
+  }
+
+  // Dos campanas que se responden, una por bando, y un acorde abierto que no se resuelve hacia ninguno.
+  truce() {
+    if (!this.ready) return
+    const at = this.ctx.currentTime + 0.05
+    this.bell(ROOT, at, 0.5, 3)
+    this.bell(ROOT * semitones(19), at + 0.45, 0.42, 2.8)
+    ;[0, 7, 14, 19].forEach((n) => this.tone({ from: ROOT * semitones(n), at: at + 0.8, peak: 0.075, decay: 3.2, attack: 0.7, type: 'triangle', wet: 0.9 }))
+    this.bell(ROOT * 2, at + 1, 0.3, 3.4)
+    this.bell(ROOT * semitones(26), at + 1, 0.24, 3)
+  }
+
   clink(force: number) {
     if (!this.ready) return
     const at = this.ctx.currentTime

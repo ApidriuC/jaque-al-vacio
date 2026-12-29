@@ -23,7 +23,7 @@
 | 🧗 **Una escalada de verdad** | Entre nivel y nivel, tu escalador busca agarres y sube la pared, mano a mano y pie a pie. |
 | 🎒 **Morrales abandonados** | A mitad de camino encuentras uno y solo te cabe una cosa: una **Cuerda** que te salva de una caída, un **Ojo de halcón** que muestra lo que ataca el rival o un **Susurro** que te da una pista. |
 | 👑 **Un jefe en la cumbre** | Rematas como Morphy en la Ópera de París o como Anderssen en la Inmortal y la Siempreviva. |
-| 💀 **Duelo de entes** | Ajedrez completo contra otra persona, por internet o en el mismo dispositivo. El que gana remata al otro con una guadaña. |
+| 💀 **Duelo de entes** | Ajedrez completo contra otra persona, por internet o en el mismo dispositivo. El que gana remata al otro con una guadaña; en las tablas chocan los dos y solo quedan en pie los reyes. |
 | ⏱️ **Contra el reloj** | De un minuto a media hora en los duelos, o sin tiempo. En la montaña, un cronómetro guarda lo que tardaste en cada mate. |
 | 🚩 **Tu bandera en la cima** | Si llegas a los 4.810 metros, la clavas y se queda ondeando. |
 

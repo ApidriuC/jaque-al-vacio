@@ -98,8 +98,16 @@ export class Scythe {
     this.arm.rotation.set((-Math.PI / 2) * (1 - t), THREE.MathUtils.lerp(-Math.PI / 2, COCKED, t), 0)
   }
 
-  swing(t: number) {
+  hook() {
+    return this.blade.getWorldPosition(new THREE.Vector3())
+  }
+
+  press(t: number) {
     this.arm.rotation.y = THREE.MathUtils.lerp(COCKED, SWUNG, t)
+  }
+
+  swing(t: number) {
+    this.press(t)
     this.trail.visible = true
     this.trail.material.uniforms.uHead.value = t
     this.trail.material.uniforms.uFade.value = 1
@@ -112,6 +120,9 @@ export class Scythe {
 
   // Momento del tajo en que la hoja queda justo enfrente.
   static readonly contact = -COCKED / (SWUNG - COCKED)
+
+  // Un poco antes: aquí se cruza con otra hoja que viene de frente.
+  static readonly bind = Scythe.contact - 0.085
 }
 
 function sweepGeometry() {

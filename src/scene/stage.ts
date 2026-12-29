@@ -35,7 +35,7 @@ export class Stage {
   readonly climber = new Climber()
   readonly rivals: Record<Side, Rival>
   private gaze = new THREE.PointLight(0xffffff, 0, 14, 1.6)
-  readonly scythe = new Scythe()
+  readonly scythes: Record<Side, Scythe> = { w: new Scythe(), b: new Scythe() }
   readonly rope: THREE.Mesh
   readonly ascent: Ascent
   readonly peak: Peak
@@ -83,7 +83,7 @@ export class Stage {
       this.fx.debris.group, this.fx.dust.points, this.fx.sparks.points, this.rope, this.ascent.group, this.peak.group, ...this.fx.debris.createKeepers(),
     )
     this.climber.attachTo(this.scene)
-    this.scene.add(this.scythe.group)
+    this.scene.add(this.scythes.w.group, this.scythes.b.group)
 
     if (this.touch) this.world.sun.shadow.mapSize.set(1024, 1024)
     this.lens = new Lens(this.renderer, this.touch ? 2 : 4)
@@ -110,7 +110,8 @@ export class Stage {
     this.rig.duel = duel
     this.rig.yaw = 0
     this.rivals.w.banish()
-    this.scythe.hide()
+    this.scythes.w.hide()
+    this.scythes.b.hide()
     this.placeLedge()
   }
 

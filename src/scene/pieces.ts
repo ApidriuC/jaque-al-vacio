@@ -566,6 +566,17 @@ export class PieceSet {
     this.land(view, home, 0.05)
   }
 
+  // Los reyes se encuentran en el centro. Cada uno toma la casilla que le queda de su lado: así no se atraviesan.
+  async parley() {
+    const kings = this.views.filter((view) => view.type === 'k')
+    kings.sort((a, b) => b.root.position.z - a.root.position.z || (a.side === 'w' ? -1 : 1))
+    await Promise.all(kings.map(async (king, i) => {
+      const start = king.root.position.clone(), end = squareToWorld(i ? 'e5' : 'e4')
+      await this.fx.anim.run(1, (t) => king.root.position.lerpVectors(start, end, t).setY(Math.sin(t * Math.PI) * 0.35))
+      this.land(king, end, 0.12)
+    }))
+  }
+
   async topple(square: Square) {
     const { anim, audio, rig } = this.fx
     const king = this.at(square)!

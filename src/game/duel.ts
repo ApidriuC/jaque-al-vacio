@@ -8,7 +8,7 @@ import type { Stage } from '../scene/stage'
 import { canMate, runClock, stopClock, timeLeft, type Clock } from '../net/clock'
 import type { Ending } from '../net/protocol'
 import type { Ui } from '../ui/ui'
-import { execute, toppleKing } from './finale'
+import { execute, standOff, toppleKing, truceShot } from './finale'
 import type { Hand, Table } from './hand'
 import { Match, opposite, type Outcome, type Promotion } from './match'
 import type { SettingsStore } from './settings'
@@ -33,6 +33,7 @@ export class Duel implements Table {
   onExit: () => void = () => {}
   remote: Remote | null = null
   over = false
+  private truce = false
   private match = new Match()
   private ready = false
   private live = false
@@ -118,7 +119,7 @@ export class Duel implements Table {
   }
 
   stop() {
-    this.ready = this.live = this.framed = this.over = false
+    this.ready = this.live = this.framed = this.over = this.truce = false
     this.viewing = this.premove = this.cancelChoice = this.ownClock = null
     this.remote = null
   }
@@ -315,7 +316,7 @@ export class Duel implements Table {
 
   refreshView() {
     const { rig } = this.stage
-    if (this.framed || this.over) rig.setGoal(rig.playShot())
+    if (this.framed || this.over) rig.setGoal(this.truce ? truceShot(rig) : rig.playShot())
   }
 
   zoom(factor: number) {
@@ -436,7 +437,7 @@ export class Duel implements Table {
 
   private async finish(outcome: Outcome) {
     const { stage, match, ui, audio, remote } = this
-    const { rig, anim, rivals } = stage
+    const { rivals } = stage
     this.ready = this.live = this.framed = false
     this.pause()
     match.forget()
@@ -453,11 +454,9 @@ export class Duel implements Table {
       stage.board.clear()
       await execute(stage, audio, rivals[winner], rivals[loser])
     } else {
-      void rivals.w.fade(0, 1.2)
-      void rivals.b.fade(0, 1.2)
-      rig.stiffness = 1.6
-      rig.setGoal(this.sideShot(1))
-      await anim.wait(1.8)
+      this.truce = true
+      stage.board.clear()
+      await standOff(stage, audio)
     }
     this.over = true
     ui.showDuelEnd(outcome, remote?.side ?? null, this.onAgain, this.onExit)
