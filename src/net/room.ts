@@ -1,0 +1,126 @@
+import { read, write } from '../game/settings'
+import { ROOMS_PATH, type ClientMessage, type Refusal, type RoomState, type ServerMessage } from './protocol'
+
+const SEAT_KEY = 'jaque-al-vacio:sala'
+
+// Sin definir, las salas están en el mismo servidor que la página; vacía, no hay salas.
+const SERVER = import.meta.env.VITE_SALAS as string | undefined
+export const hasRooms = SERVER !== ''
+
+interface Seat {
+  code: string
+  token: string
+}
+
+// El puesto es de cada pestaña; la copia compartida solo sirve para volver después de cerrarla.
+const tabSeat = (): Seat | null => read(SEAT_KEY, sessionStorage)
+const savedSeat = (): Seat | null => tabSeat() ?? read(SEAT_KEY)
+
+export class RoomClient {
+  onState: (state: RoomState) => void = () => {}
+  onRefused: (reason: Refusal) => void = () => {}
+  onConnection: (connected: boolean) => void = () => {}
+  connected = false
+  private socket: WebSocket | null = null
+  private request: ClientMessage | null = null
+  private attempts = 0
+  private timer = 0
+
+  constructor() {
+    const hurry = () => {
+      if (!document.hidden && this.request && !this.socket) this.open()
+    }
+    addEventListener('online', hurry)
+    document.addEventListener('visibilitychange', hurry)
+  }
+
+  get seat() {
+    return savedSeat()?.code ?? null
+  }
+
+  get tabSeat(): string | null {
+    return tabSeat()?.code ?? null
+  }
+
+  create() {
+    this.start({ type: 'create' })
+  }
+
+  join(code: string) {
+    const mine = tabSeat(), seat = savedSeat()
+    if (mine?.code === code) this.start({ type: 'resume', ...mine })
+    else this.start({ type: 'join', code, token: seat?.code === code ? seat.token : undefined })
+  }
+
+  send(message: ClientMessage) {
+    if (this.connected) this.socket!.send(JSON.stringify(message))
+  }
+
+  leave() {
+    if (!this.request) return
+    this.send({ type: 'leave' })
+    this.forget()
+    this.stop()
+  }
+
+  private start(request: ClientMessage) {
+    this.stop()
+    this.request = request
+    this.open()
+  }
+
+  private stop() {
+    this.request = null
+    this.attempts = 0
+    this.connected = false
+    clearTimeout(this.timer)
+    const { socket } = this
+    this.socket = null
+    socket?.close()
+  }
+
+  private forget() {
+    write(SEAT_KEY, null)
+    write(SEAT_KEY, null, sessionStorage)
+  }
+
+  private open() {
+    clearTimeout(this.timer)
+    const socket = new WebSocket((SERVER ?? location.origin).replace(/^http/, 'ws') + ROOMS_PATH)
+    this.socket = socket
+    socket.onopen = () => {
+      if (socket === this.socket) socket.send(JSON.stringify(this.request))
+    }
+    socket.onmessage = ({ data }) => {
+      if (socket === this.socket) this.receive(JSON.parse(data) as ServerMessage)
+    }
+    socket.onclose = () => {
+      if (socket !== this.socket) return
+      this.socket = null
+      this.connected = false
+      this.timer = window.setTimeout(() => this.open(), Math.min(8000, 600 * 2 ** this.attempts++))
+      this.onConnection(false)
+    }
+  }
+
+  private receive(message: ServerMessage) {
+    if (message.type === 'refused') {
+      if (message.reason === 'missing') this.forget()
+      if (message.reason === 'elsewhere') write(SEAT_KEY, null, sessionStorage)
+      this.stop()
+      this.onRefused(message.reason)
+      return
+    }
+    const { code, token } = message
+    if (this.request?.type !== 'resume') {
+      this.request = { type: 'resume', code, token }
+      write(SEAT_KEY, { code, token })
+      write(SEAT_KEY, { code, token }, sessionStorage)
+    }
+    this.attempts = 0
+    const returned = !this.connected
+    this.connected = true
+    if (returned) this.onConnection(true)
+    this.onState(message)
+  }
+}

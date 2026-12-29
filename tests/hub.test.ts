@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EMPTY_MS, GRACE_MS, Hub } from '../server/hub'
+import type { ClientMessage, RoomState, ServerMessage } from '../src/net/protocol'
+
+let hub: Hub
+beforeEach(() => {
+  vi.useFakeTimers()
+  hub = new Hub()
+})
+afterEach(() => vi.useRealTimers())
+
+function visitor(first?: ClientMessage) {
+  const inbox: ServerMessage[] = []
+  const line = hub.connect((message) => inbox.push(message))
+  const client = {
+    inbox,
+    say: (message: ClientMessage) => line.receive(JSON.stringify(message)),
+    raw: line.receive,
+    drop: line.close,
+    get last() {
+      return inbox.at(-1)
+    },
+    get state() {
+      return inbox.filter((m): m is RoomState => m.type === 'state').at(-1)!
+    },
+  }
+  if (first) client.say(first)
+  return client
+}
+
+function duel() {
+  const host = visitor({ type: 'create' })
+  const guest = visitor({ type: 'join', code: host.state.code })
+  const [white, black] = host.state.side === 'w' ? [host, guest] : [guest, host]
+  return { host, guest, white, black }
+}
+
+const play = (players: ReturnType<typeof duel>, ...moves: string[]) =>
+  moves.forEach((san, ply) => (ply % 2 ? players.black : players.white).say({ type: 'move', ply, san }))
+
+describe('salas en línea', () => {
+  it('empieza cuando están los dos, con bandos opuestos', () => {
+    const host = visitor({ type: 'create' })
+    expect(host.state).toMatchObject({ started: false, rival: { here: false } })
+    const guest = visitor({ type: 'join', code: host.state.code.toLowerCase() })
+    expect(host.state).toMatchObject({ started: true, rival: { here: true } })
+    expect(guest.state.side).not.toBe(host.state.side)
+    expect(guest.state.token).not.toBe(host.state.token)
+  })
+
+  it('rechaza salas que no existen o ya están llenas', () => {
+    const { host } = duel()
+    expect(visitor({ type: 'join', code: 'ZZZZZ' }).last).toEqual({ type: 'refused', reason: 'missing' })
+    expect(visitor({ type: 'join', code: host.state.code }).last).toEqual({ type: 'refused', reason: 'full' })
+  })
+
+  it('reparte las jugadas y rechaza las ilegales, repetidas o fuera de turno', () => {
+    const game = duel()
+    game.black.say({ type: 'move', ply: 0, san: 'e5' })
+    game.white.say({ type: 'move', ply: 0, san: 'Ke2' })
+    expect(game.white.state.moves).toEqual([])
+    game.white.say({ type: 'move', ply: 0, san: 'e4' })
+    game.white.say({ type: 'move', ply: 0, san: 'e4' })
+    game.white.say({ type: 'move', ply: 1, san: 'd4' })
+    expect(game.black.state.moves).toEqual(['e4'])
+  })
+
+  it('termina al dar mate y no acepta más jugadas ni rendiciones', () => {
+    const game = duel()
+    play(game, 'f3', 'e5', 'g4', 'Qh4#')
+    game.white.say({ type: 'move', ply: 4, san: 'a3' })
+    game.white.say({ type: 'resign' })
+    expect(game.white.state).toMatchObject({ moves: ['f3', 'e5', 'g4', 'Qh4#'], ending: null })
+  })
+
+  it('da la victoria al rival de quien se rinde', () => {
+    const game = duel()
+    game.white.say({ type: 'resign' })
+    expect(game.black.state.ending).toEqual({ winner: 'b', cause: 'resign' })
+  })
+
+  it('la revancha empieza cuando ambos la piden y cambia los bandos', () => {
+    const game = duel()
+    const before = game.host.state.side
+    game.host.say({ type: 'rematch' })
+    expect(game.host.state.wantsRematch).toBe(false)
+    game.white.say({ type: 'resign' })
+    game.host.say({ type: 'rematch' })
+    expect(game.guest.state).toMatchObject({ game: 0, rival: { wantsRematch: true } })
+    game.guest.say({ type: 'rematch' })
+    expect(game.host.state).toMatchObject({ game: 1, moves: [], ending: null, wantsRematch: false })
+    expect(game.host.state.side).not.toBe(before)
+  })
+
+  it('permite volver a la partida con el mismo puesto', () => {
+    const game = duel()
+    play(game, 'e4')
+    const { code, token, side } = game.guest.state
+    game.guest.drop()
+    expect(game.host.state.rival).toMatchObject({ here: false, returnsIn: GRACE_MS / 1000 })
+    vi.advanceTimersByTime(GRACE_MS / 2)
+    expect(visitor({ type: 'resume', code, token: 'otro' }).last).toEqual({ type: 'refused', reason: 'missing' })
+    const back = visitor({ type: 'resume', code, token })
+    expect(back.state).toMatchObject({ side, moves: ['e4'] })
+    vi.advanceTimersByTime(GRACE_MS)
+    expect(game.host.state).toMatchObject({ ending: null, rival: { here: true, returnsIn: null } })
+  })
+
+  it('pierde quien no vuelve a tiempo, pero el reloj no corre si faltan los dos', () => {
+    const game = duel()
+    const { code, token, side } = game.host.state
+    game.guest.drop()
+    game.host.drop()
+    vi.advanceTimersByTime(GRACE_MS * 2)
+    const back = visitor({ type: 'resume', code, token })
+    expect(back.state.ending).toBeNull()
+    vi.advanceTimersByTime(GRACE_MS)
+    expect(back.state.ending).toEqual({ winner: side, cause: 'abandon' })
+  })
+
+  it('si alguien abre su puesto en otra ventana, la anterior queda por fuera', () => {
+    const game = duel()
+    const { code, token } = game.guest.state
+    const second = visitor({ type: 'resume', code, token })
+    expect(game.guest.last).toEqual({ type: 'refused', reason: 'elsewhere' })
+    game.guest.drop()
+    expect(game.host.state.rival.here).toBe(true)
+    expect(second.state.started).toBe(true)
+  })
+
+  it('el enlace propio abierto en otra pestaña entra como rival, y sin nadie conectado recupera el puesto', () => {
+    const host = visitor({ type: 'create' })
+    const { code, token, side } = host.state
+    host.drop()
+    const back = visitor({ type: 'join', code, token })
+    expect(back.state).toMatchObject({ side, token, started: false, rival: { joined: false } })
+    const other = visitor({ type: 'join', code, token })
+    expect(other.state).toMatchObject({ started: true, rival: { joined: true } })
+    expect(other.state.side).not.toBe(side)
+    other.drop()
+    expect(visitor({ type: 'join', code, token: other.state.token }).state.side).toBe(other.state.side)
+  })
+
+  it('salir a mitad de partida la entrega y cierra la revancha', () => {
+    const game = duel()
+    game.white.say({ type: 'leave' })
+    expect(game.black.state).toMatchObject({ ending: { winner: 'b', cause: 'abandon' }, rival: { gone: true } })
+    game.black.say({ type: 'rematch' })
+    expect(game.black.state.wantsRematch).toBe(false)
+    game.black.say({ type: 'leave' })
+    expect(hub.size).toBe(0)
+  })
+
+  it('borra las salas que nadie usa', () => {
+    const host = visitor({ type: 'create' })
+    host.drop()
+    vi.advanceTimersByTime(EMPTY_MS - 1)
+    expect(hub.size).toBe(1)
+    vi.advanceTimersByTime(1)
+    expect(hub.size).toBe(0)
+    visitor({ type: 'create' }).say({ type: 'leave' })
+    expect(hub.size).toBe(0)
+  })
+
+  it('ignora mensajes que no entiende', () => {
+    const host = visitor({ type: 'create' })
+    for (const text of ['', 'null', '[]', '{"type":"move"}', '{"type":"move","ply":"0","san":{}}', '{"type":"otro"}']) host.raw(text)
+    expect(host.inbox).toHaveLength(1)
+  })
+})

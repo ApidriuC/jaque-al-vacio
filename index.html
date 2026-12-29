@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2a3350" />
+    <meta name="description" content="Resuelve jugadas icónicas de ajedrez mientras subes una montaña. Si fallas, caes." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23232c47'/><path d='M9 27h14l-2-4H11zM12 21l2-9h4l2 9zM15 11V8h-2V6h2V4h2v2h2v2h-2v3z' fill='%23ffc36b'/></svg>" />
+    <title>Jaque al Vacío</title>
+    <style>
+      body { margin: 0; background: #171a28; }
+      .loading {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        color: #fbf0dc;
+        background: linear-gradient(#0f1226, #2a2c52 48%, #7d6484 84%);
+        font-family: 'Alegreya Variable', Georgia, serif;
+        transition: opacity 0.9s ease;
+      }
+      .loading.done { opacity: 0; pointer-events: none; }
+      .loading svg { position: absolute; width: 100%; height: 100%; }
+      .loading .route, .loading .trail { fill: none; stroke-linecap: round; }
+      .loading .route { stroke: rgb(251 240 220 / 0.32); stroke-width: 2.5; stroke-dasharray: 1 9; }
+      .loading .trail { stroke: #ffbf69; stroke-width: 4; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+      .loading .pawn { fill: #ffbf69; }
+      .loading.failed .route, .loading.failed .trail, .loading.failed .pawn, .loading.failed .percent { display: none; }
+      .loading .caption {
+        position: absolute;
+        left: max(clamp(18px, 3vw, 40px), env(safe-area-inset-left));
+        bottom: max(clamp(18px, 3vw, 40px), env(safe-area-inset-bottom));
+        max-width: min(26em, calc(100% - 36px));
+      }
+      .loading p { margin: 0; }
+      .loading .label { font-size: 22px; line-height: 1.3; }
+      .loading .percent { font-size: 44px; font-weight: 800; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div class="shade"></div>
+    <main id="ui"></main>
+    <div class="veil open"></div>
+    <div class="flash"></div>
+    <div class="loading" role="progressbar" aria-label="Cargando el juego" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <g fill="#fbf0dc">
+          <circle cx="462" cy="212" r="1.6" /><circle cx="705" cy="150" r="2" /><circle cx="548" cy="258" r="1.2" /><circle cx="758" cy="318" r="1.5" />
+          <circle cx="210" cy="262" r="1.7" /><circle cx="330" cy="350" r="1.2" /><circle cx="902" cy="232" r="1.8" /><circle cx="1050" cy="330" r="1.3" /><circle cx="96" cy="372" r="1.3" />
+        </g>
+        <path fill="#4d4870" d="M0 800V600L90 520l60 48 96-118 70 86 74-52 92 104 98-62 120 40 106-96 82 74 88-134 84 112 70-58 70 70V800Z" />
+        <path fill="#262845" d="M200 800 330 690l50-35 45-65 45-30 35-80 30-25 25-70 25-25 27-60 28 52 28 26 22 62 40 40 30 75 50 45 40 70 80 50 90 80Z" />
+        <path fill="#c9c6dc" d="m612 300 28 52 28 26 22 62-22-15-18 27-22-42-18 30-18-35-20 23-12-43 25-25Z" />
+        <path fill="#141629" d="M0 800V742l130-34 120 26 150-40 130 20 170-14 150 26 140-30 110 28 100-18V800Z" />
+        <path class="route" d="M452 702C500 690 560 690 640 668S760 620 700 590 520 575 540 530 690 510 668 468 575 440 590 400 625 340 612 300" />
+        <path class="trail" pathLength="1" d="M452 702C500 690 560 690 640 668S760 620 700 590 520 575 540 530 690 510 668 468 575 440 590 400 625 340 612 300" />
+        <g class="pawn" transform="translate(452 702)">
+          <circle cy="-31" r="8" />
+          <path d="M-9-22H9v4H5c0 7 3 11 6 15h3v5h-28v-5h3c3-4 6-8 6-15h-4Z" />
+        </g>
+      </svg>
+      <div class="caption">
+        <p class="percent">0 %</p>
+        <p class="label">Tallando la montaña</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
