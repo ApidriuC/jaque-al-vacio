@@ -102,6 +102,7 @@ export class Director {
     stage.onResize = () => {
       if (this.phase === 'title') this.updateTitleShot(0, true)
       else if (this.phase === 'duel') this.duel.refreshView()
+      else if (this.resting) this.frameSatchel()
       else if (this.phase === 'play' || (this.phase === 'panel' && !this.atSummit)) stage.rig.setGoal(stage.rig.playShot(), true)
     }
   }
@@ -207,6 +208,7 @@ export class Director {
 
     const progress = this.height
     this.hand.table = this.table
+    stage.ascent.hide()
     stage.setDuel(false)
     stage.world.apply(paletteAt(progress), progress)
     stage.fx.debris.clear()
@@ -214,7 +216,6 @@ export class Director {
     stage.pieces.load(this.session.chess)
     stage.ledge.reset()
     stage.rope.visible = false
-    stage.ascent.hide()
     this.seatClimber()
     stage.watchCost()
     stage.rival.appear(!!level.boss)
@@ -563,11 +564,16 @@ export class Director {
     await this.enterLevel(true)
   }
 
+  private frameSatchel() {
+    const { portrait } = this.stage.rig
+    this.followClimb(portrait ? 5.6 : 4.1, portrait ? 1.2 : 0.7)
+  }
+
   private async pickFromSatchel() {
     const { stage, ui, campaign } = this
     const { ascent, climber, rig, anim } = stage
     rig.stiffness = 2.2
-    this.followClimb(rig.portrait ? 5.6 : 4.1, rig.portrait ? 1.2 : 0.7)
+    this.frameSatchel()
     await ascent.reachSatchel(climber)
     this.resting = true
     await anim.wait(0.5)

@@ -142,7 +142,9 @@ export class Stage {
     this.chooseDetail()
   }
 
+  // A mitad de una trepada no se mueve: los agarres de la pared ya quedaron fijos.
   private placeLedge() {
+    if (this.ascent.group.visible) return
     const before = this.ledgeHome.clone()
     if (this.rig.portrait) this.ledgeHome.set(0.4, -0.3, 6.75)
     else this.ledgeHome.set(6.72, -0.25, 1.7)

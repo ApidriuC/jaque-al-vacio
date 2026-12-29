@@ -1,76 +1,115 @@
-# Jaque al Vacío
+<p align="center">
+  <a href="https://apidriuc.github.io/jaque-al-vacio/"><img src="docs/portada.jpg" alt="Jaque al Vacío: cada mate te sube un tramo, cada error rompe la roca que pisas" width="100%"></a>
+</p>
 
-Juego web de ajedrez en 3D. Subes una montaña resolviendo mates clásicos; cada error rompe un pedazo de la cornisa que sostiene a tu personaje, y al tercero cae al precipicio.
+<p align="center">
+  <a href="https://apidriuc.github.io/jaque-al-vacio/"><img alt="Jugar ahora" src="https://img.shields.io/badge/▶_JUGAR_AHORA-en_el_navegador-ffbf69?style=for-the-badge&labelColor=14172e"></a>
+  <img alt="Gratis" src="https://img.shields.io/badge/Gratis-b92b17?style=for-the-badge">
+  <img alt="Computador, tablet y celular" src="https://img.shields.io/badge/Computador_·_tablet_·_celular-33305a?style=for-the-badge">
+</p>
 
-## Jugar
+**Jaque al Vacío** es un juego de ajedrez en 3D donde la vida del personaje depende de tus jugadas. Tu escalador está parado en una cornisa, frente a un ente coronado que juega con las negras. Si encuentras el mate, trepa al siguiente tramo de la montaña. Si te equivocas, la roca se rompe bajo sus pies. Y cuando ya no queda roca, cae.
 
-```
-npm install
-npm run dev
-```
+<p align="center">
+  <img src="docs/caida.webp" alt="La cornisa se rompe y el escalador cae al vacío" width="100%">
+</p>
 
-Toca o haz clic en una ficha y luego en la casilla, o arrástrala. En PC, `V` cambia a la vista desde arriba, `M` silencia y `Esc` abre el menú; dentro del menú, las flechas y `Enter` recorren las opciones y `Esc` vuelve atrás.
+## 🏔️ Qué te espera en la montaña
 
-Funciona en PC, tablet y celular, en vertical y horizontal. Para probarlo en un celular conectado a la misma red Wi-Fi, abre en él la dirección «Network» que muestra este comando:
-
-```
-npm run dev -- --host
-```
-
-## Jugar en línea
-
-En «Dos jugadores», «Crear una sala» da un código de cinco caracteres y un enlace. Quien abra el enlace o escriba el código entra como rival y la partida empieza sola.
-
-El servidor de salas arranca junto con `npm run dev`. En la misma red Wi-Fi basta con el comando `--host` de arriba: las dos personas deben abrir la dirección «Network», porque los enlaces con `localhost` solo sirven en el propio computador. Para jugar por internet hay que publicarlo en un servidor con Node 22.18 o más nuevo:
-
-```
-npm install
-npm run build
-npm start
-```
-
-`npm start` entrega el juego y las salas en un solo puerto, el de la variable `PORT` o el 8080. El alojamiento debe permitir WebSockets.
-
-### GitHub Pages
-
-Cada cambio en `main` prueba, compila y publica el juego en GitHub Pages. Pages solo entrega archivos, así que ahí se puede subir la montaña y jugar el duelo en el mismo dispositivo, pero no hay salas en línea.
-
-Para activarlas, publica el servidor (`npm start`) en otro alojamiento y guarda su dirección, por ejemplo `https://mi-servidor.com`, en la variable `SALAS_URL` del repositorio (Settings → Secrets and variables → Actions → Variables). La siguiente publicación ya se conecta a él.
-
-### Cómo funcionan las salas
-
-- El servidor lleva la partida y revisa cada jugada con las reglas del ajedrez.
-- Si a alguien se le cae la conexión o recarga la página, vuelve solo a su puesto. Si no regresa en dos minutos, pierde.
-- Las salas viven en la memoria del servidor: si se reinicia, las partidas en curso se pierden. Una sala sin nadie conectado se borra a los 15 minutos.
-
-## Qué trae el demo
-
-- 10 niveles por partida: tres mates en 1, cuatro en 2, dos en 3 y un jefe con el remate de una partida célebre. Se sortean entre 32 acertijos y una partida nueva no repite ninguno de la anterior.
-- Subida escalando la roca. Después de los niveles 3, 6 y 9 el escalador encuentra un morral a mitad de camino y se queda colgado mientras eliges una mejora. Ojo de halcón y Susurro se recargan en cada nivel; la Cuerda se gasta al salvarte de una caída.
-- En la cima, el escalador clava su bandera.
-- Tres dificultades: Tranquila (5 apoyos), Normal (3) y Extrema (1, sin marcar las jugadas posibles y sin poder cambiarla durante la partida).
-- Tres espacios para guardar y cargar partidas, además del progreso que se guarda solo.
-- Dos jugadores, en línea o en el mismo dispositivo: ajedrez completo entre dos entes. El que gana remata al otro con una guadaña. En línea hay rendición y revancha; en el mismo dispositivo la partida se guarda en cada jugada y se puede deshacer.
-- Opciones de sonido, viento, gráficos, sacudidas y giro de cámara.
-
-La subida, los ajustes y el duelo en el mismo dispositivo se guardan en ese navegador.
-
-## Cómo está organizado
-
-| Carpeta | Contenido |
+| | |
 | --- | --- |
-| `src/game` | Niveles, reglas del acertijo y del duelo, partidas guardadas, ajustes y dirección de la partida |
-| `src/net` | Mensajes y conexión con las salas |
-| `server` | Salas en línea y servidor de producción |
-| `src/scene` | Piezas, tablero, montaña, personaje, rival y efectos |
-| `src/audio` | Sonidos sintetizados con Web Audio |
-| `src/ui` | Ventana de carga, menú, paneles, cursores y estilos |
-| `tests` | Verificación de los acertijos, el duelo, las salas y las partidas guardadas |
+| ♟️ **Mates con historia** | El pastor, el árabe, Boden, Anastasia, Philidor… 32 acertijos en total, desde mates en 1 hasta remates de partidas célebres. |
+| 🎲 **Cada subida es otra** | Diez niveles sorteados, de menor a mayor dificultad. Una partida nueva no repite ninguno de la anterior. |
+| 🧗 **Una escalada de verdad** | Entre nivel y nivel, tu escalador busca agarres y sube la pared, mano a mano y pie a pie. |
+| 🎒 **Morrales abandonados** | A mitad de camino encuentras uno y solo te cabe una cosa: una **Cuerda** que te salva de una caída, un **Ojo de halcón** que muestra lo que ataca el rival o un **Susurro** que te da una pista. |
+| 👑 **Un jefe en la cumbre** | Rematas como Morphy en la Ópera de París o como Anderssen en la Inmortal y la Siempreviva. |
+| 💀 **Duelo de entes** | Ajedrez completo para dos en el mismo dispositivo. El que gana remata al otro con una guadaña. |
+| 🚩 **Tu bandera en la cima** | Si llegas a los 4.810 metros, la clavas y se queda ondeando. |
 
-No hay modelos, texturas ni audios externos: todo se genera por código. Las montañas y las fichas más complejas se tallan en hilos aparte (`src/scene/carving.worker.ts`) mientras se ve la ventana de carga. Antes de mostrar el título también se prepara el sonido y se dibuja una vez todo lo que puede aparecer, para que nada se trabe a mitad de partida.
+<p align="center">
+  <img src="docs/capturas.jpg" alt="Encuentra el mate, escala el siguiente tramo, elige qué llevarte, paga cada error, remata a tu rival y clava tu bandera" width="100%">
+</p>
 
-El juego mide cuánto tarda cada cuadro y baja la resolución solo si el equipo no alcanza.
+## 🎮 Cómo se juega
 
-## Agregar un acertijo
+1. **[Abre el juego](https://apidriuc.github.io/jaque-al-vacio/).** No hay que instalar nada ni crear una cuenta.
+2. **Busca el mate.** Arriba dice en cuántas jugadas sale. Siempre juegas con las blancas.
+3. **Mueve.** Toca la pieza y luego la casilla, o arrástrala.
+4. **Cuida la roca.** Los diamantes de arriba son los pedazos que te quedan.
 
-Añade una entrada en `src/game/puzzles.ts`, en el grupo de su dificultad, con la posición en FEN y las jugadas aceptadas. `npm test` comprueba que el mate sea forzado, que no haya soluciones sin declarar y que no exista un mate más corto. Los mates en 3 se reparten en varios archivos de prueba para que corran en paralelo.
+| Dificultad | Errores hasta caer | |
+| --- | --- | --- |
+| **Tranquila** | 5 | Con un Susurro gratis en cada nivel |
+| **Normal** | 3 | Como debe ser |
+| **Extrema** | 1 | Sin marcar las jugadas posibles, y una vez en partida ya no puedes bajarla |
+
+En el computador, `V` cambia a la vista desde arriba, `M` silencia y `Esc` abre el menú.
+
+<p align="center">
+  <img src="docs/dispositivos.jpg" alt="El juego en un computador y en dos celulares" width="100%">
+</p>
+
+## 💬 Preguntas
+
+**¿Tengo que saber mucho ajedrez?** Con saber cómo se mueven las piezas puedes empezar. Los primeros niveles son mates en una jugada, y en Tranquila tienes una pista en cada uno.
+
+**¿Se guarda mi partida?** Sí, sola, en el navegador donde juegas. También hay tres espacios para guardar y cargar cuando quieras.
+
+**¿Puedo jugar contra otra persona por internet?** Pronto. Las salas con enlace para invitar ya están hechas y falta encender su servidor. Mientras tanto, el duelo se juega de a dos en el mismo dispositivo.
+
+**¿Me va a correr bien?** El juego mide su propia velocidad y baja la resolución solo si tu equipo lo necesita. Si quieres cuidar la batería, en Opciones está el modo Ahorro.
+
+**¿Algo falla?** Cuéntalo en [Issues](https://github.com/ApidriuC/jaque-al-vacio/issues).
+
+## 🧱 Cómo está hecho
+
+<p>
+  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-0.188-14172e?style=for-the-badge&logo=threedotjs&logoColor=white">
+  <img alt="TypeScript estricto" src="https://img.shields.io/badge/TypeScript-estricto-33305a?style=for-the-badge&logo=typescript&logoColor=white">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-8-b92b17?style=for-the-badge&logo=vite&logoColor=white">
+  <img alt="Web Audio" src="https://img.shields.io/badge/Web_Audio-sintetizado-ffbf69?style=for-the-badge">
+</p>
+
+**Todo lo que ves y oyes nace del código.** No hay modelos, texturas ni audios descargados: el mármol, las montañas, el escalador, el viento y el golpe de cada pieza se generan al abrir el juego. El juego completo pesa menos de medio mega.
+
+```mermaid
+flowchart LR
+  D["🎬 Dirección<br>qué pasa y cuándo"] --> R["♟️ Reglas<br>acertijos y duelo"]
+  D --> E["🏔️ Escena<br>montaña, piezas y personajes"]
+  D --> S["🔊 Sonido<br>viento, golpes y efectos"]
+  D --> I["🖼️ Interfaz<br>menús y paneles"]
+  E --> T["⛏️ Talladores<br>esculpen en segundo plano"]
+  D -.duelo en línea.-> N["🌐 Salas<br>servidor que revisa cada jugada"]
+```
+
+| Parte | Carpeta | Qué hace |
+| --- | --- | --- |
+| Dirección y reglas | `src/game` | Los niveles, el duelo, las partidas guardadas y el orden de cada escena. |
+| Escena | `src/scene` | Las piezas, la montaña, el escalador, los entes, la nieve y la cámara. |
+| Sonido | `src/audio` | Todo lo que se oye, sintetizado en el momento. |
+| Interfaz | `src/ui` | La carga, los menús, los paneles y hasta el cursor. |
+| Salas | `src/net`, `server` | El duelo en línea: el servidor lleva la partida y no deja pasar una jugada ilegal. |
+| Pruebas | `tests` | Un solucionador recorre cada acertijo. |
+
+**El camino de una jugada**
+
+```mermaid
+sequenceDiagram
+  participant T as 🫵 Tú
+  participant R as ♟️ Reglas
+  participant M as 🏔️ Montaña
+  T->>R: Mueves una pieza
+  alt Es la jugada
+    R->>M: Avanza el mate
+    M->>T: Cae el rey y tu escalador trepa
+  else No es la jugada
+    R->>M: Se rompe un pedazo de roca
+    M->>T: Te queda menos dónde pararte
+  end
+```
+
+**Ningún mate está puesto a ojo.** Antes de cada publicación, un solucionador comprueba que los 32 sean forzados, que no exista uno más corto y que no haya otra solución sin contemplar.
+
+¿Quieres ver cómo se trabaja por dentro? Está en [Desarrollo](docs/desarrollo.md).
+
+<p align="center"><br><a href="https://apidriuc.github.io/jaque-al-vacio/"><b>▶ Empezar la subida</b></a><br><br><sub>Hecho en Colombia 🇨🇴</sub></p>
