@@ -3,6 +3,7 @@ html {
 }
 
 button:enabled,
+a,
 label:has(input:enabled),
 input[type='range'],
 input[type='checkbox'] {

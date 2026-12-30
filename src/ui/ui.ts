@@ -8,6 +8,7 @@ import type { RoomState, Score } from '../net/protocol'
 import { clockFace, meters, spanishMove, stopwatch } from './format'
 import { icon } from './icons'
 import { Menu } from './menu'
+import { SUPPORT_LINK } from './support'
 
 export interface DuelStatus {
   me: Side | null
@@ -362,6 +363,7 @@ export class Ui {
         ${campaign.hasSlots ? '<button type="button" data-load>Cargar partida</button>' : ''}
         <button type="button" data-duel>Dos jugadores</button>
         <button type="button" data-options>Opciones</button>
+        ${SUPPORT_LINK}
       </nav>
     `)
     this.onClick('.primary', handlers.onStart)

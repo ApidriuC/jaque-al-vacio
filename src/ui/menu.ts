@@ -6,6 +6,7 @@ import { hasRooms } from '../net/room'
 import { DIFFICULTIES, GRAPHICS, SEATS, type Difficulty, type Settings, type SettingsStore } from '../game/settings'
 import { meters, timeLabel, timeName } from './format'
 import { icon } from './icons'
+import { SUPPORT_LINK } from './support'
 
 export type Screen = 'main' | 'new' | 'save' | 'load' | 'options' | 'duel' | 'local' | 'invite' | 'create' | 'room'
 
@@ -105,7 +106,7 @@ export class Menu {
   }
 
   private stops() {
-    return [...this.root.querySelectorAll<HTMLElement>('button:enabled, input:enabled')].filter((stop) =>
+    return [...this.root.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a')].filter((stop) =>
       stop.offsetParent && (!(stop instanceof HTMLInputElement) || stop.type !== 'radio' || stop.checked))
   }
 
@@ -159,6 +160,7 @@ export class Menu {
         ${entries[place]}
         <button type="button" data-go="options">Opciones</button>
         <button type="button" data-go="exit">Salir al inicio</button>
+        ${SUPPORT_LINK}
       </nav>`)
     this.on('[data-go]', (button) => {
       const { go } = button.dataset
