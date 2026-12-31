@@ -9,11 +9,14 @@ Necesita Node 22.19 o más nuevo.
 | `npm test` | Comprueba los acertijos, el duelo, las salas y las partidas guardadas |
 | `npm run build` | Revisa los tipos y compila en `dist` |
 | `npm start` | Entrega el juego compilado y las salas en un solo puerto: el de la variable `PORT` o el 8080 |
+| `npm run web:deploy` | Compila el juego y lo publica en https://jaque-al-vacio.pages.dev |
 | `npm run rooms:deploy` | Publica las salas en Cloudflare |
 
 ## Publicación del juego
 
 Cada cambio en `main` prueba, compila y publica el juego en GitHub Pages. Pages solo entrega archivos, así que las salas en línea van aparte.
+
+La dirección principal, https://jaque-al-vacio.pages.dev, está en Cloudflare Pages y no se actualiza sola: después de subir un cambio hay que correr `npm run web:deploy`. La dirección de las salas que usa está en `.env.cloudflare`.
 
 ## Salas en línea
 

@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="https://apidriuc.github.io/jaque-al-vacio/"><img src="docs/portada.jpg" alt="Jaque al Vacío: cada mate te sube un tramo, cada error rompe la roca que pisas" width="100%"></a>
+  <a href="https://jaque-al-vacio.pages.dev/"><img src="docs/portada.jpg" alt="Jaque al Vacío: cada mate te sube un tramo, cada error rompe la roca que pisas" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://apidriuc.github.io/jaque-al-vacio/"><img alt="Jugar ahora" src="https://img.shields.io/badge/▶_JUGAR_AHORA-en_el_navegador-ffbf69?style=for-the-badge&labelColor=14172e"></a>
+  <a href="https://jaque-al-vacio.pages.dev/"><img alt="Jugar ahora" src="https://img.shields.io/badge/▶_JUGAR_AHORA-en_el_navegador-ffbf69?style=for-the-badge&labelColor=14172e"></a>
   <img alt="Gratis" src="https://img.shields.io/badge/Gratis-b92b17?style=for-the-badge">
   <img alt="Computador, tablet y celular" src="https://img.shields.io/badge/Computador_·_tablet_·_celular-33305a?style=for-the-badge">
 </p>
@@ -33,7 +33,7 @@
 
 ## 🎮 Cómo se juega
 
-1. **[Abre el juego](https://apidriuc.github.io/jaque-al-vacio/).** No hay que instalar nada ni crear una cuenta.
+1. **[Abre el juego](https://jaque-al-vacio.pages.dev/).** No hay que instalar nada ni crear una cuenta.
 2. **Busca el mate.** Arriba dice en cuántas jugadas sale. Siempre juegas con las blancas.
 3. **Mueve.** Toca la pieza y luego la casilla, o arrástrala.
 4. **Cuida la roca.** Los diamantes de arriba son los pedazos que te quedan.
@@ -209,4 +209,4 @@ Las pruebas simulan partidas enteras con todo eso: jugadas ilegales, reconexione
 
 ¿Quieres ver cómo se trabaja por dentro? Está en [Desarrollo](docs/desarrollo.md).
 
-<p align="center"><br><a href="https://apidriuc.github.io/jaque-al-vacio/"><b>▶ Empezar la subida</b></a><br><br><sub>Hecho en Colombia 🇨🇴</sub></p>
+<p align="center"><br><a href="https://jaque-al-vacio.pages.dev/"><b>▶ Empezar la subida</b></a><br><br><sub>Hecho en Colombia 🇨🇴</sub></p>
